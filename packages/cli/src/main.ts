@@ -1,0 +1,41 @@
+#!/usr/bin/env bun
+import { BunRuntime, BunServices } from "@effect/platform-bun";
+import { Console, Effect, Layer, Option } from "effect";
+import { Argument, Command, Flag } from "effect/cli";
+
+import { greet } from "./greet.ts";
+import { Greetings } from "./Greetings.ts";
+
+const command = Command.make(
+  "bevuk",
+  {
+    name: Argument.String("name").pipe(
+      Argument.withDescription("Who to greet")
+    ),
+    language: Flag.String("language").pipe(
+      Flag.withAlias("l"),
+      Flag.withDescription(
+        "Greeting language (defaults to $BEVUK_LANGUAGE or en)"
+      ),
+      Flag.optional
+    ),
+  },
+  Effect.fn(function* ({ name, language }) {
+    const message = yield* greet(name, language).pipe(
+      Effect.catchTag("UnsupportedLanguage", (error) =>
+        Console.warn(
+          `No greeting for "${error.language}", falling back to English`
+        ).pipe(Effect.andThen(greet(name, Option.some("en"))))
+      )
+    );
+
+    yield* Console.log(message);
+  })
+).pipe(Command.withDescription("Greets someone, in a few languages"));
+
+BunRuntime.runMain(
+  command.pipe(
+    Command.run({ version: "0.0.0" }),
+    Effect.provide(Layer.mergeAll(Greetings.layer, BunServices.layer))
+  )
+);
