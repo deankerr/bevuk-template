@@ -111,5 +111,5 @@ class InvalidName extends Schema.TaggedError<
 
 ## About this template
 
-- `packages/cli` is a small demo CLI that uses common Effect syntax on purpose: services and layers, `Effect.gen` and `Effect.fn`, Schema with brands and tagged errors, `Config`, `Option`, error recovery, and `@effect/vitest` tests. When Effect, `@effect/tsgo`, Ultracite or oxlint is upgraded, `check` and `test` over the demo show whether the lint conventions above still hold.
+- `packages/cli` is a small demo CLI laid out as AGENTS.md's Modules section describes: `Name.ts` and `Greetings.ts` are modules, `Greetings/` holds what is private to `Greetings.ts`, and `main.ts` only wires. It uses common Effect syntax on purpose: services and layers, `Effect.gen` and `Effect.fn`, Schema with brands and tagged errors, `Config`, `Option`, error recovery, and `@effect/vitest` tests. When Effect, `@effect/tsgo`, Ultracite or oxlint is upgraded, `check` and `test` over the demo show whether the lint conventions above still hold.
 - To start a project from it, rename the root package, the `AGENTS.md` title and the `@bevuk/` workspace scope, and replace `packages/cli`.

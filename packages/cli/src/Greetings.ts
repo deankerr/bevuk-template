@@ -1,12 +1,12 @@
-import { Config, Context, Effect, Layer, Option } from "effect";
+import { Config, Context, Effect, Layer, Option, Schema } from "effect";
 
-import { UnsupportedLanguage } from "./domain.ts";
+import { templates } from "./Greetings/templates.ts";
+import type * as Name from "./Name.ts";
 
-const templates = new Map([
-  ["en", "Hello"],
-  ["es", "Hola"],
-  ["fr", "Bonjour"],
-]);
+export class UnsupportedLanguage extends Schema.TaggedError<
+  UnsupportedLanguage,
+  { readonly brand: unique symbol }
+>()("UnsupportedLanguage", { language: Schema.String }) {}
 
 export class Greetings extends Context.Service<
   Greetings,
@@ -40,3 +40,13 @@ export class Greetings extends Context.Service<
     })
   );
 }
+
+export const greet = Effect.fn("Greetings.greet")(function* (
+  name: typeof Name.Name.Type,
+  language: Option.Option<string>
+) {
+  const greetings = yield* Greetings;
+  const template = yield* greetings.template(language);
+
+  return `${template}, ${name}!`;
+});

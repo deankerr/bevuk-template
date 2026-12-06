@@ -3,8 +3,8 @@ import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Console, Effect, Layer, Option } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
-import { greet } from "./greet.ts";
-import { Greetings } from "./Greetings.ts";
+import * as Greetings from "./Greetings.ts";
+import * as Name from "./Name.ts";
 
 const command = Command.make(
   "bevuk",
@@ -20,12 +20,14 @@ const command = Command.make(
       Flag.optional
     ),
   },
-  Effect.fn(function* ({ name, language }) {
-    const message = yield* greet(name, language).pipe(
+  Effect.fn(function* ({ name: input, language }) {
+    const name = yield* Name.decode(input);
+
+    const message = yield* Greetings.greet(name, language).pipe(
       Effect.catchTag("UnsupportedLanguage", (error) =>
         Console.warn(
           `No greeting for "${error.language}", falling back to English`
-        ).pipe(Effect.andThen(greet(name, Option.some("en"))))
+        ).pipe(Effect.andThen(Greetings.greet(name, Option.some("en"))))
       )
     );
 
@@ -36,6 +38,6 @@ const command = Command.make(
 BunRuntime.runMain(
   command.pipe(
     Command.run({ version: "0.0.0" }),
-    Effect.provide(Layer.mergeAll(Greetings.layer, BunServices.layer))
+    Effect.provide(Layer.mergeAll(Greetings.Greetings.layer, BunServices.layer))
   )
 );

@@ -1,11 +1,9 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 export const Name = Schema.String.pipe(
   Schema.check(Schema.isTrimmed(), Schema.isMinLength(1)),
   Schema.brand("Name")
 );
-
-export type Name = typeof Name.Type;
 
 export class InvalidName extends Schema.TaggedError<
   InvalidName,
@@ -16,7 +14,7 @@ export class InvalidName extends Schema.TaggedError<
   }
 }
 
-export class UnsupportedLanguage extends Schema.TaggedError<
-  UnsupportedLanguage,
-  { readonly brand: unique symbol }
->()("UnsupportedLanguage", { language: Schema.String }) {}
+export const decode = (input: string) =>
+  Schema.decodeEffect(Name)(input).pipe(
+    Effect.mapError(() => new InvalidName({ input }))
+  );
