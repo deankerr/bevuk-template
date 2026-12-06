@@ -61,30 +61,7 @@ They are a starting point to edit per project: remove the files and entries a pr
 
 ## Lint conventions for Effect
 
-Ultracite's presets are written for general TypeScript, and several of their rules fire on idiomatic Effect code. `oxlint.config.ts` adjusts those rules in named groups. Each row says which Effect pattern the default rule rejects. The `@effect/tsgo` `strict` preset is kept as shipped, apart from the API stability pair.
-
-| Group | Rule | Effect pattern it rejects by default |
-| --- | --- | --- |
-| API stability | `effecttsgo/unstable-api-usage`, `effecttsgo/experimental-api-usage`: off | Effect marks modules unstable or experimental while their API may change between minor releases. It says nothing of quality, and `effect/cli`, `@effect/platform-*` and `@effect/vitest` are all marked. |
-| Generators | `func-names`: generators exempt | `Effect.gen(function* () {})` and `Effect.fn("span")(function* () {})` take anonymous generators. `Effect.fn` names the span. |
-|  | `require-yield`: off | An `Effect.gen` body that only returns a value has no `yield`. |
-|  | `landmines-types/no-explicit-return-types`: off | `Effect.fn.Return<A, E, R>` is the way to annotate what an `Effect.fn` generator returns. |
-|  | `typescript/consistent-return`: off | A generator ends in `return yield* new SomeError()` on one branch and `return value` on another. |
-| Declarations | `max-classes-per-file`: off | A module declares a service class alongside the `Schema.TaggedError` classes it fails with. |
-|  | `no-redeclare`: off | `const User = Schema.Struct(...)` and `type User = typeof User.Type` share a name. |
-|  | `no-use-before-define`: same scope only | Error and schema classes are declared below the generators that `yield*` them, which run later. |
-|  | `typescript/array-type`: generic | Effect writes `Array<A>` and `ReadonlyArray<A>`. |
-|  | `typescript/method-signature-style`: off | Service shapes in `Context.Service<Self, { query(sql: string): Effect<...> }>` use method signatures. |
-|  | `typescript/no-empty-interface`, `typescript/no-empty-object-type`: single `extends` allowed | `interface User extends Schema.Struct.Type<typeof User.fields> {}` names a schema's type. |
-|  | `typescript/no-invalid-void-type`: off | `void` appears as a type argument, as in `Effect<void>`. |
-|  | `unicorn/filename-case`: kebab or Pascal | A module named for its service or type is PascalCase, as Effect's own modules are (`Greetings.ts`). |
-|  | `unicorn/throw-new-error`: off | `Schema.TaggedError<Self>()("Tag", {...})` is a call that looks like an error constructed without `new`. |
-| Pipelines | `no-shadow`: off | Nested pipeline callbacks reuse names, and `@effect/vitest`'s `layer(...)((it) => ...)` shadows `it`. |
-|  | `promise/prefer-await-to-callbacks`: off | Combinators such as `Effect.catch((error) => ...)` look like Node-style callbacks. |
-|  | `typescript/promise-function-async`: off | `Effect.promise(() => fetch(url))` returns a promise without being `async`. |
-|  | `typescript/unbound-method`: off | Services are records of closures, so `const { get } = yield* Users` is safe. |
-| Dual APIs | `unicorn/no-array-for-each`, `unicorn/no-array-method-this-argument`, `unicorn/require-array-join-separator`: off | Effect's data-last `Array.forEach`, `Array.join` and similar look like the native array methods these rules target. |
-| Tests | `vitest/no-standalone-expect`: knows `it.effect` and its variants | `expect` inside `it.effect(() => Effect.gen(...))` looks like it is outside a test. Ultracite's Vitest preset sets this rule in its own test-file override, so the setting only takes effect from an override that also enables the `vitest` plugin. |
+Ultracite's presets are written for general TypeScript, and several of their rules fire on idiomatic Effect code. `oxlint.config.ts` adjusts them in its Effect block, with the Effect pattern each one rejects noted beside it. The `@effect/tsgo` `strict` preset is kept as shipped, apart from the API stability pair.
 
 ### Effect-native code
 
