@@ -12,7 +12,7 @@ export class InvalidName extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("InvalidName", { input: Schema.String }) {
   override get message() {
-    return `Expected a non-blank name without surrounding whitespace, got ${JSON.stringify(this.input)}`;
+    return `Expected a non-blank name without surrounding whitespace, got "${this.input}"`;
   }
 }
 

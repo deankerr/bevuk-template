@@ -21,20 +21,18 @@
     "prepare": "effect-tsgo patch --oxlint && if git rev-parse --git-dir >/dev/null 2>&1; then lefthook install; fi"
   },
   "devDependencies": {
-    "@effect/tsgo": "^0.76.0",
+    "@effect/tsgo": "0.76.0",
     "@effect/vitest": "catalog:",
-    "@interfere/landmines": "^0.1.1",
-    "@types/bun": "latest",
-    "knip": "^6.52.0",
-    "lefthook": "^2.3.1",
-    "oxfmt": "^0.80.0",
-    "oxlint": "^1.95.0",
-    "oxlint-tsgolint": "^7.0.2009",
+    "@interfere/landmines": "0.1.1",
+    "@types/bun": "1.4.5",
+    "knip": "6.52.0",
+    "lefthook": "2.3.1",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2",
     "ultracite": "8.3.2",
     "vitest": "catalog:"
-  },
-  "peerDependencies": {
-    "typescript": "^7"
   },
   "engines": {
     "bun": "1.4.5"

@@ -5,6 +5,9 @@
     "bevuk": "./src/main.ts"
   },
   "type": "module",
+  "scripts": {
+    "test": "bun --bun vitest run --config ../../vitest.config.ts \"$PWD/\""
+  },
   "dependencies": {
     "@effect/platform-bun": "catalog:",
     "effect": "catalog:"

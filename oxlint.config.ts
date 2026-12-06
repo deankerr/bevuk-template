@@ -1,4 +1,4 @@
-import { strict as effect } from "@effect/tsgo/oxlint-presets";
+import { effectNative, strict as effect } from "@effect/tsgo/oxlint-presets";
 import { defineConfig } from "oxlint";
 import type { OxlintConfig } from "oxlint";
 import antiSlop from "ultracite/oxlint/anti-slop";
@@ -7,6 +7,25 @@ import landmines from "ultracite/oxlint/landmines";
 import vitest from "ultracite/oxlint/vitest";
 
 type Rules = NonNullable<OxlintConfig["rules"]>;
+
+const vendoredBySkillsCli = [".agents/skills/**", ".claude/skills/**"];
+
+const effectNativeAsErrors = defineConfig({
+  ...effectNative,
+  rules: Object.fromEntries(
+    Object.keys(effectNative.rules ?? {}).map((rule) => [
+      rule,
+      "error" as const,
+    ])
+  ),
+});
+
+const toolingWithoutEffectNative = {
+  files: ["*.config.ts", "vitest.setup.ts"],
+  rules: Object.fromEntries(
+    Object.keys(effectNative.rules ?? {}).map((rule) => [rule, "off" as const])
+  ),
+};
 
 const effectApiStability = {
   "effecttsgo/experimental-api-usage": "off",
@@ -75,16 +94,15 @@ const effectVitestTests = {
 } satisfies Rules;
 
 export default defineConfig({
-  env: core.env,
-  extends: [core, vitest, landmines, antiSlop, effect],
-  ignorePatterns: core.ignorePatterns,
-  jsPlugins: landmines.jsPlugins,
+  extends: [core, vitest, landmines, antiSlop, effect, effectNativeAsErrors],
+  ignorePatterns: [...core.ignorePatterns, ...vendoredBySkillsCli],
   options: {
     reportUnusedDisableDirectives: "error",
     typeAware: true,
     typeCheck: true,
   },
   overrides: [
+    toolingWithoutEffectNative,
     {
       files: ["**/*.test.ts"],
       plugins: ["vitest"],
