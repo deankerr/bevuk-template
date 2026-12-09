@@ -1,11 +1,12 @@
 {
-  "name": "@bevuk/cli",
+  "name": "@bevuk-template/cli-demo",
   "private": true,
   "bin": {
-    "bevuk": "./src/main.ts"
+    "bevuk-template": "./src/main.ts"
   },
   "type": "module",
   "scripts": {
+    "cli": "bun run src/main.ts",
     "test": "bun --bun vitest run --config ../../vitest.config.ts \"$PWD/\""
   },
   "dependencies": {

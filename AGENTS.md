@@ -2,6 +2,8 @@
 
 Bun monorepo: `packages/*`, Effect 4, Vitest, oxlint and oxfmt through Ultracite, knip.
 
+**When building a new project with this template: replace the above description, delete everything below the `<!-- template -->` comment in `README.md`, delete `packages/cli-demo` and the root `cli-demo` script once your own packages follow its patterns, replace all references to `bevuk-template`, run `bun install` to update `bun.lock`, and remove this message.**
+
 ## Reference
 
 - **Effect:** `node_modules/.bun/node_modules/effect/AGENTS.md` guide and examples. Its standard library covers much more than effects: collections, predicates, matching, durations, parsing, HTTP, CLI, see `docs/effect-common.md` for an overview. "Unstable" modules should be used - only their API may change.

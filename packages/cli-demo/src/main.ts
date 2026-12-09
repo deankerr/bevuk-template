@@ -7,7 +7,7 @@ import * as Greetings from "./Greetings.ts";
 import * as Name from "./Name.ts";
 
 const command = Command.make(
-  "bevuk",
+  "bevuk-template",
   {
     name: Argument.String("name").pipe(
       Argument.withDescription("Who to greet")

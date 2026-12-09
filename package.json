@@ -15,6 +15,7 @@
   "type": "module",
   "scripts": {
     "check": "ultracite check",
+    "cli-demo": "bun run --cwd packages/cli-demo cli",
     "fix": "ultracite fix",
     "knip": "knip",
     "test": "bun --bun vitest run",

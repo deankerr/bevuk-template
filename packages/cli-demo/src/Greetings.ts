@@ -15,7 +15,7 @@ export class Greetings extends Context.Service<
       language: Option.Option<string>
     ) => Effect.Effect<string, UnsupportedLanguage>;
   }
->()("@bevuk/cli/Greetings") {
+>()("@bevuk-template/cli-demo/Greetings") {
   static readonly layer = Layer.effect(
     Greetings,
     Effect.gen(function* () {
