@@ -49,6 +49,11 @@ export default defineConfig({
       files: ["**/*.test.ts"],
       plugins: ["vitest"],
       rules: {
+        // A title is a string naming what is tested: `"Order.total"`. This
+        // rule's fix turns a title that matches an imported namespace's name
+        // into the namespace itself, which Vitest rejects.
+        "vitest/prefer-describe-function-title": "off",
+        "vitest/valid-title": "error",
         "vitest/no-standalone-expect": [
           "error",
           {
@@ -59,6 +64,7 @@ export default defineConfig({
               "it.scopedLive",
               "it.effect.each",
               "it.effect.prop",
+              "it.prop",
             ],
           },
         ],
@@ -115,10 +121,14 @@ export default defineConfig({
     ],
     // `Effect<void>`.
     "typescript/no-invalid-void-type": "off",
-    // A module named for its noun is PascalCase, as Effect's own are.
+    // A module named for its noun is PascalCase, as Effect's own are. A noun
+    // that is an acronym keeps its capitals: `IRC.ts`.
     "unicorn/filename-case": [
       "error",
-      { cases: { kebabCase: true, pascalCase: true } },
+      {
+        cases: { kebabCase: true, pascalCase: true },
+        ignore: ["^[A-Z]+\\.ts$"],
+      },
     ],
     // `Schema.TaggedError<Self>()("Tag", {...})` looks like an error built
     // without `new`.
@@ -134,10 +144,12 @@ export default defineConfig({
     // Services are records of closures, so `const { get } = yield* Users` is safe.
     "typescript/unbound-method": "off",
 
-    // Data-last `Array.forEach`, `Array.join` and similar look like the
-    // native array methods these rules target.
+    // Data-last `Array.forEach`, `Array.sort`, `Array.reduce`, `Array.join`
+    // and similar look like the native array methods these rules target.
     "unicorn/no-array-for-each": "off",
     "unicorn/no-array-method-this-argument": "off",
+    "unicorn/no-array-reduce": "off",
+    "unicorn/no-array-sort": "off",
     "unicorn/require-array-join-separator": "off",
   },
 });

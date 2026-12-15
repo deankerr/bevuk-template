@@ -10,4 +10,6 @@ const vendoredBySkillsCli = [
 export default defineConfig({
   ...ultracite,
   ignorePatterns: [...(ultracite.ignorePatterns ?? []), ...vendoredBySkillsCli],
+  // Effect's JSONC parser rejects trailing commas.
+  overrides: [{ files: ["**/*.jsonc"], options: { trailingComma: "none" } }],
 });

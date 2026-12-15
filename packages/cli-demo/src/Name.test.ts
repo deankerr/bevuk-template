@@ -3,7 +3,7 @@ import { Effect } from "effect";
 
 import * as Name from "./Name.ts";
 
-describe(Name.decode, () => {
+describe("Name.decode", () => {
   it.effect("accepts a trimmed, non-blank name", () =>
     Effect.gen(function* () {
       expect(yield* Name.decode("Ada")).toBe("Ada");

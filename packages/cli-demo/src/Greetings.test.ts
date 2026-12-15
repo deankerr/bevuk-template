@@ -10,7 +10,7 @@ const TestLayer = Greetings.Greetings.layer.pipe(
   )
 );
 
-describe(Greetings.Greetings, () => {
+describe("Greetings.Greetings", () => {
   layer(TestLayer)((it) => {
     it.effect("uses the configured default language", () =>
       Effect.gen(function* () {
@@ -58,7 +58,7 @@ describe(Greetings.Greetings, () => {
   );
 });
 
-describe(Greetings.greet, () => {
+describe("Greetings.greet", () => {
   const StubGreetings = Layer.succeed(
     Greetings.Greetings,
     Greetings.Greetings.of({ template: () => Effect.succeed("Ahoy") })
