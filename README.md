@@ -5,12 +5,13 @@ Bun monorepo template with Effect 4, oxlint and oxfmt (through Ultracite), Vites
 ## Commands
 
 ```bash
-bun install       # also patches oxlint for Effect diagnostics, and installs git hooks
-bun run check     # format check, lint and type check of the whole repo
-bun run fix       # format and lint autofix
-bun run knip      # unused files, exports and dependencies
-bun run test      # every package's tests in one Vitest run
-bun run cli-demo  # runs packages/cli-demo, passing arguments through
+bun install             # also patches oxlint for Effect diagnostics, and installs git hooks
+bun run check           # format check, lint and type check of the whole repo
+bun run fix             # format and lint autofix
+bun run knip            # unused files, exports and dependencies
+bun run test            # every package's tests in one Vitest run
+bun run dev             # the daemon program from source: serve, status, stop, counter
+bun run daemon-control  # deploys and runs the daemons on this machine: deploy, start, stop, status, logs
 ```
 
 <!-- template -->
@@ -19,8 +20,9 @@ bun run cli-demo  # runs packages/cli-demo, passing arguments through
 
 ### Layout
 
-- There is no build step. Bun runs TypeScript directly, so the CLI's `bin` points at `src/main.ts` and packages import each other's source.
-- Each package has its own `tsconfig.json` with an `include`, extending `tsconfig.base.json`. There are no project references: they need `composite` and declaration output, which conflict with `noEmit` and `allowImportingTsExtensions`. The root `tsconfig.json` covers only the root config files.
+- There is no build step for development. Bun runs TypeScript directly, so a program's `bin` points at `src/main.ts` and packages import each other's source. Only a local deploy bundles a program, into the home of the instance it is deployed to.
+- Workspaces are `apps/*`, the programs, and `packages/*`, what they are made of. `scripts/` is not a workspace: it is the root's, and runs the project rather than being part of it.
+- Each package has its own `tsconfig.json` with an `include`, extending `tsconfig.base.json`. There are no project references: they need `composite` and declaration output, which conflict with `noEmit` and `allowImportingTsExtensions`. The root `tsconfig.json` covers the root config files and `scripts/`.
 - `noErrorTruncation` is on because Effect's types are long, and TypeScript otherwise cuts them short in error messages, often where the mismatch is.
 - `prepare` runs `lefthook install` only inside a git checkout, so `bun install` also works in a Docker build or an unpacked tarball.
 
@@ -34,7 +36,7 @@ bun run cli-demo  # runs packages/cli-demo, passing arguments through
 
 ### Tests
 
-- The root `vitest.config.ts` runs every `packages/*` as a project of one Vitest run, so one worker pool serves every package. Each package's `test` script runs Vitest with the root config, filtered to the package's own directory (`"$PWD/"`), so `bun run test` works from inside a package and the script is the same in every package. Vitest started in a package without `--config` would skip the root config.
+- The root `vitest.config.ts` runs every `apps/*` and `packages/*` as a project of one Vitest run, so one worker pool serves every package. Each package's `test` script runs Vitest with the root config, filtered to the package's own directory (`"$PWD/"`), so `bun run test` works from inside a package and the script is the same in every package. Vitest started in a package without `--config` would skip the root config.
 - Tests run under Bun (`bun --bun vitest`), so code that uses Bun APIs runs as it does in production. `bun test` is Bun's own runner and ignores the Vitest config.
 - `vitest.setup.ts` calls `addEqualityTesters()` from `@effect/vitest`, so `toEqual` and `toStrictEqual` compare `Option`, `Exit`, `Data` and Schema classes by Effect's `Equal`. It is a root devDependency because the root setup file imports it.
 - Timeouts are Vitest's defaults. landmines' `no-flake-masking` rejects raising them; a slow test waits on the event it depends on instead.
@@ -91,5 +93,22 @@ class InvalidName extends Schema.TaggedError<
 
 ## About this template
 
-- `packages/cli-demo` is a small demo CLI laid out as AGENTS.md's Modules section describes: `Name.ts` and `Greetings.ts` are modules, `Greetings/` holds what is private to `Greetings.ts`, and `main.ts` only wires. It uses common Effect syntax on purpose: services and layers, `Effect.gen` and `Effect.fn`, Schema with brands and tagged errors, `Config`, `Option`, error recovery, and `@effect/vitest` tests. When Effect, `@effect/tsgo`, Ultracite or oxlint is upgraded, `check` and `test` over the demo show whether the lint conventions above still hold.
-- To start a project from it, follow the instructions at the top of `AGENTS.md`.
+The demo is a set of counters kept by a daemon. It is laid out as AGENTS.md's Modules section describes, and uses common Effect syntax on purpose: services and layers, `Effect.gen` and `Effect.fn`, Schema, RPC groups, the CLI, and `@effect/vitest` tests. When Effect, `@effect/tsgo`, Ultracite or oxlint is upgraded, `check` and `test` over the demo show whether the lint conventions above still hold.
+
+```
+apps/
+  daemon/            the program: `serve` is the daemon, `status`, `stop` and `counter` ask it
+packages/
+  counter/           what can be asked (`Counter`, an RPC group), what does it (`CounterHandlers`),
+                     and the commands that ask it (`CounterCli`)
+scripts/
+  daemon-control/    deploys the program to the instances in `config.ts`, and runs them
+```
+
+- **One gateway.** Only the daemon touches the counters, so increments from any number of clients lose none.
+- **A package brings its own commands.** `counter` defines its RPC group, its handlers and its CLI. The program serves the group and includes the CLI, giving it a connection to the daemon.
+- **The port is the lock.** A daemon listens at `--hostname` and `--port`, and `serve` keeps its data in `--home`. A second daemon on the same port fails as it starts. Run from source, the data is in `.data`, and the port is derived from the working directory, so each checkout's commands ask its own daemon.
+- **The build says what it is.** The deploy works out a version from the time and the commit, and `bun build --env 'BUILD_*'` writes it into the bundle. Run from source, the version is `dev`.
+- **Local deployment.** `bun run daemon-control deploy live` runs `apps/daemon`'s `build` script, which runs the checks and bundles the program. It stops the daemon there with the build it replaces, copies the new bundle into `.daemons/live/`, starts it in the background and waits until the process it started answers, or ends. `.daemons/live/instance.json` records the flags and process it was started with, so `stop` and `status` reach that daemon even after `config.ts` changes. What it prints goes to `.daemons/live/output.log`. The scripts mirror the program's commands, flags and `status` line in `program.ts`, and import none of its code.
+
+To start a project from it, follow the instructions at the top of `AGENTS.md`.

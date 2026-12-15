@@ -1,8 +1,8 @@
 # bevuk-template
 
-Bun monorepo: `packages/*`, Effect 4, Vitest, oxlint and oxfmt through Ultracite, knip.
+Bun monorepo: `apps/*` (programs) and `packages/*`, Effect 4, Vitest, oxlint and oxfmt through Ultracite, knip.
 
-**When building a new project with this template: replace the above description, delete everything below the `<!-- template -->` comment in `README.md`, delete `packages/cli-demo` and the root `cli-demo` script once your own packages follow its patterns, replace all references to `bevuk-template`, run `bun install` to update `bun.lock`, and remove this message.**
+**When building a new project with this template: replace the above description, delete everything below the `<!-- template -->` comment in `README.md`, delete the demo (`packages/counter` and its use in `apps/daemon`) once your own packages follow its patterns, or `apps/daemon`, `scripts/daemon-control` and the root `dev` and `daemon-control` scripts too if the project runs no daemon, replace all references to `bevuk-template`, run `bun install` to update `bun.lock`, and remove this message.**
 
 ## Reference
 
@@ -19,6 +19,26 @@ Bun monorepo: `packages/*`, Effect 4, Vitest, oxlint and oxfmt through Ultracite
 - **Boundaries:** input is decoded once, where it arrives, and trusted after that. Entry points (`main.ts`, routes, handlers) wire: decode, call modules, map the result.
 - **Tests** sit beside the module they test (`Order.test.ts`), and go through the same public interface that its callers rely on.
 - **Docs:** the code is the documentation. Write only what the code itself cannot explain.
+
+## Daemons
+
+A daemon is a long-running process that is the one way to a shared resource, such as a store: it does whatever is asked of the resource, for every client.
+
+- **`apps/daemon`** is the program. `serve` runs the daemon: `Daemon.serve` serves an RPC group, with status and stop beside it, at a hostname and port, and keeps its data in `--home`. A second daemon on the same port fails as it starts, so the port is its lock. The other commands ask it, over `Daemon.connect`. Run from source, the data is in `.data` and the port, 7700 to 8699, is derived from the working directory, so each checkout asks its own daemon. The version is `BUILD_VERSION`, written into a bundle when it is built, and `dev` from source.
+- **A package brings its own commands.** `packages/counter` has the RPC group (`Counter`, the module a client needs), what does it (`CounterHandlers`), and its CLI (`CounterCli`), which `apps/daemon` includes and gives a connection.
+- **`scripts/daemon-control`** deploys the program to the instances `config.ts` lists, and runs each in the background from `.daemons/<instance>/`: the bundle, `output.log`, `instance.json`, which records the flags and process it was started with, and, by its flags, its home. It runs the program's own commands, mirrored in `program.ts` without importing the program, so a change to the program's commands, flags, `status` line or build script is made there too.
+
+| Command | Does |
+| --- | --- |
+| `bun run dev serve` | The daemon from source, in the foreground |
+| `bun run dev counter get\|increment\|clear\|list` | Asks the daemon run from source |
+| `bun run daemon-control deploy <instance>` | Runs `apps/daemon`'s `build` script (the checks, then the bundle), stops the instance with the build it replaces, copies the bundle in and starts it again |
+| `bun run daemon-control start\|stop <instance>` | Start waits until the process it started answers, or shows what it printed when it ends first |
+| `bun run daemon-control status [instance]` | What each instance, or one, runs |
+| `bun run daemon-control logs <instance> [-n 40] [-f]` | What an instance has printed |
+| `bun .daemons/<instance>/daemon.js <command> --port <port>` | The program, asking that instance |
+
+- Restart `bun run dev serve` after a change: a daemon keeps the code it started with.
 
 ## Checks
 
