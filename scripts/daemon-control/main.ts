@@ -131,6 +131,13 @@ const start = Effect.fn("start")(function* (target: Instance) {
     Effect.repeat({
       schedule: Schedule.spaced("100 millis"),
       until: ({ alive, answered: some }) => Option.exists(some, ours) || !alive,
+    }),
+    Effect.timeoutOrElse({
+      duration: "30 seconds",
+      orElse: () =>
+        failed(
+          `${target.name}: started process ${pid}, which has not answered in 30 seconds. See its logs.`
+        ),
     })
   );
 

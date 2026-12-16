@@ -123,6 +123,7 @@ BunRuntime.runMain(
     Effect.catchTags({
       RpcClientError: (error) => said(error.reason),
       SocketServerError: said,
+      StillRunning: said,
     }),
     Effect.provide(BunServices.layer)
   )

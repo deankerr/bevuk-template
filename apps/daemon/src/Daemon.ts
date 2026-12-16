@@ -66,8 +66,19 @@ const ask = <A>(
 export const status = (address: Address) =>
   ask(address, (control) => control.DaemonStatus());
 
+// A daemon asked to stop that still answers when stopping gives up on it.
+class StillRunning extends Schema.TaggedError<
+  StillRunning,
+  { readonly brand: unique symbol }
+>()("StillRunning", { hostname: Schema.String, port: Schema.Int }) {
+  override get message() {
+    return `the daemon at ${this.hostname}:${this.port} still answers after being asked to stop`;
+  }
+}
+
 // Asks the daemon to stop, and waits until nothing answers, so that its
-// port is free. Fails with `RpcClientError` when nothing answered at all.
+// port is free. Fails with `RpcClientError` when nothing answered at all,
+// and with `StillRunning` when it answers for longer than ten seconds.
 export const stop = Effect.fn("Daemon.stop")(function* (address: Address) {
   yield* status(address);
   // A connection the daemon closes as it ends interrupts the call, which
@@ -75,7 +86,11 @@ export const stop = Effect.fn("Daemon.stop")(function* (address: Address) {
   yield* Effect.exit(ask(address, (control) => control.DaemonStop()));
   yield* status(address).pipe(
     Effect.repeat(Schedule.spaced("50 millis")),
-    Effect.catchTag("RpcClientError", () => Effect.void)
+    Effect.catchTag("RpcClientError", () => Effect.void),
+    Effect.timeoutOrElse({
+      duration: "10 seconds",
+      orElse: () => Effect.fail(new StillRunning(address)),
+    })
   );
 });
 
