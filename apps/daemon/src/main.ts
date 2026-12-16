@@ -126,6 +126,7 @@ BunRuntime.runMain(
       RpcClientError: (error) => said(error.reason),
       SocketServerError: said,
       StillRunning: said,
+      StoreFailure: said,
     }),
     Effect.provide(BunServices.layer)
   )

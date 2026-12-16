@@ -3,6 +3,18 @@ import { KeyValueStore } from "effect/persistence";
 
 import * as Counter from "./Counter.ts";
 
+// A store that fails is logged here, and told to the client as
+// `Counter.StoreFailure`.
+const stored = <A, R>(
+  effect: Effect.Effect<A, { readonly message: string }, R>
+) =>
+  effect.pipe(
+    Effect.tapError((error) => Effect.logError("store failed", error)),
+    Effect.mapError(
+      (error) => new Counter.StoreFailure({ message: error.message })
+    )
+  );
+
 // What each action does, over a `KeyValueStore` that nothing else writes.
 export const layer = Counter.Counter.toLayer(
   Effect.gen(function* () {
@@ -27,10 +39,10 @@ export const layer = Counter.Counter.toLayer(
               Effect.logInfo("cleared").pipe(Effect.annotateLogs({ name }))
             ),
             access.withPermits(1),
-            Effect.orDie
+            stored
           ),
 
-      Get: ({ name }) => get(name).pipe(access.withPermits(1), Effect.orDie),
+      Get: ({ name }) => get(name).pipe(access.withPermits(1), stored),
 
       Increment: ({ by, name }) =>
         Effect.gen(function* () {
@@ -42,7 +54,7 @@ export const layer = Counter.Counter.toLayer(
           );
 
           return count;
-        }).pipe(access.withPermits(1), Effect.orDie),
+        }).pipe(access.withPermits(1), stored),
 
       List: () =>
         Effect.gen(function* () {
@@ -51,7 +63,7 @@ export const layer = Counter.Counter.toLayer(
           return yield* Effect.forEach(names, (name) =>
             Effect.map(get(name), (count) => ({ count, name }))
           );
-        }).pipe(access.withPermits(1), Effect.orDie),
+        }).pipe(access.withPermits(1), stored),
     });
   })
 );

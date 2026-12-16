@@ -10,17 +10,28 @@ export const Name = Schema.NonEmptyString;
 
 export const Count = Schema.Struct({ count: Schema.Int, name: Name });
 
+// The daemon could not read or write the counts it keeps.
+export class StoreFailure extends Schema.TaggedError<
+  StoreFailure,
+  { readonly brand: unique symbol }
+>()("StoreFailure", { message: Schema.String }) {}
+
 export const Counter = RpcGroup.make(
   // 0 for a counter that has not been incremented.
-  Rpc.make("Get", { payload: { name: Name }, success: Schema.Int }),
+  Rpc.make("Get", {
+    error: StoreFailure,
+    payload: { name: Name },
+    success: Schema.Int,
+  }),
   // Gives the new count.
   Rpc.make("Increment", {
+    error: StoreFailure,
     payload: { by: Schema.Int, name: Name },
     success: Schema.Int,
   }),
-  Rpc.make("Clear", { payload: { name: Name } }),
+  Rpc.make("Clear", { error: StoreFailure, payload: { name: Name } }),
   // Every counter, by name.
-  Rpc.make("List", { success: Schema.Array(Count) })
+  Rpc.make("List", { error: StoreFailure, success: Schema.Array(Count) })
 );
 
 const makeClient = RpcClient.make(Counter);

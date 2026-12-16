@@ -6,13 +6,14 @@ import { RpcTest } from "effect/rpc";
 import * as Counter from "./Counter.ts";
 import * as CounterHandlers from "./CounterHandlers.ts";
 
-// The actions called in this process, with no transport between.
+// The actions called in this process, with no transport between, and the
+// store they keep the counts in.
 const client = Layer.effect(
   Counter.Client,
   RpcTest.makeClient(Counter.Counter)
 ).pipe(
   Layer.provide(CounterHandlers.layer),
-  Layer.provide(KeyValueStore.layerMemory)
+  Layer.provideMerge(KeyValueStore.layerMemory)
 );
 
 describe("CounterHandlers.layer", () => {
@@ -54,6 +55,19 @@ describe("CounterHandlers.layer", () => {
       );
 
       expect(yield* counter.Get({ name: "a" })).toBe(50);
+    }).pipe(Effect.provide(client))
+  );
+
+  it.effect("fails with StoreFailure when a count cannot be read", () =>
+    Effect.gen(function* () {
+      const counter = yield* Counter.Client;
+      const store = yield* KeyValueStore.KeyValueStore;
+
+      yield* store.set("a", "not a count");
+
+      const failure = yield* Effect.flip(counter.Get({ name: "a" }));
+
+      expect(failure).toBeInstanceOf(Counter.StoreFailure);
     }).pipe(Effect.provide(client))
   );
 });
