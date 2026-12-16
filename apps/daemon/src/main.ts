@@ -36,7 +36,7 @@ const daemon = Command.make("daemon").pipe(
 );
 
 // The daemon the flags name.
-const address = Effect.gen(function* () {
+const addressFromFlags = Effect.gen(function* () {
   const { hostname, port } = yield* daemon;
   const paths = yield* Path.Path;
 
@@ -52,18 +52,18 @@ const address = Effect.gen(function* () {
 const serve = Command.make(
   "serve",
   {
-    home: Flag.String("home").pipe(
+    data: Flag.String("data").pipe(
       Flag.withDescription("The directory the daemon keeps its data in"),
       Flag.withDefault(".data")
     ),
   },
-  ({ home }) =>
+  ({ data }) =>
     Effect.gen(function* () {
       yield* Daemon.serve({
-        address: yield* address,
+        address: yield* addressFromFlags,
         group: Counter.Rpcs,
         handlers: CounterHandlers.layer.pipe(
-          Layer.provide(KeyValueStore.layerFileSystem(`${home}/counter`))
+          Layer.provide(KeyValueStore.layerFileSystem(`${data}/counter`))
         ),
         version,
       });
@@ -72,7 +72,7 @@ const serve = Command.make(
 
 const status = Command.make("status", {}, () =>
   Effect.gen(function* () {
-    const running = yield* Daemon.status(yield* address);
+    const running = yield* Daemon.status(yield* addressFromFlags);
 
     yield* Console.log(`version=${running.version} pid=${running.pid}`);
   })
@@ -80,15 +80,15 @@ const status = Command.make("status", {}, () =>
 
 const stop = Command.make("stop", {}, () =>
   Effect.gen(function* () {
-    const at = yield* address;
-    const said = `${at.hostname}:${at.port}`;
+    const address = yield* addressFromFlags;
+    const endpoint = `${address.hostname}:${address.port}`;
 
-    yield* Daemon.stop(at).pipe(
-      Effect.andThen(Console.log(`stopped the daemon at ${said}`)),
+    yield* Daemon.stop(address).pipe(
+      Effect.andThen(Console.log(`stopped the daemon at ${endpoint}`)),
       // Only a connection that does not open means nothing is there: a
       // process that answers in some other way is still in the way.
       Effect.catchReason("RpcClientError", "SocketOpenError", () =>
-        Console.log(`no daemon was running at ${said}`)
+        Console.log(`no daemon was running at ${endpoint}`)
       )
     );
   })
@@ -101,8 +101,8 @@ const stop = Command.make("stop", {}, () =>
 const counter = CounterCli.command.pipe(
   Command.provide(
     Layer.unwrap(
-      Effect.map(address, (at) =>
-        Counter.Client.layer.pipe(Layer.provide(Daemon.connect(at)))
+      Effect.map(addressFromFlags, (address) =>
+        Counter.Client.layer.pipe(Layer.provide(Daemon.connect(address)))
       )
     )
   )
@@ -113,7 +113,8 @@ const counter = CounterCli.command.pipe(
 const innermost = (error: Error): Error =>
   Predicate.isError(error.cause) ? innermost(error.cause) : error;
 
-const said = (error: Error) =>
+// Prints the error, and has the program end with code 1.
+const exitWithError = (error: Error) =>
   Console.error(innermost(error).message).pipe(
     Effect.andThen(Effect.sync(() => (process.exitCode = 1)))
   );
@@ -123,10 +124,10 @@ BunRuntime.runMain(
     Command.withSubcommands([serve, status, stop, counter]),
     Command.run({ version }),
     Effect.catchTags({
-      RpcClientError: (error) => said(error.reason),
-      SocketServerError: said,
-      StillRunning: said,
-      StoreFailure: said,
+      RpcClientError: (error) => exitWithError(error.reason),
+      SocketServerError: exitWithError,
+      StillRunning: exitWithError,
+      StoreFailure: exitWithError,
     }),
     Effect.provide(BunServices.layer)
   )

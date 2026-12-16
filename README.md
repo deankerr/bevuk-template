@@ -20,7 +20,7 @@ bun run instances       # deploys and runs the instances on this machine: deploy
 
 ### Layout
 
-- There is no build step for development. Bun runs TypeScript directly, so a program's `bin` points at `src/main.ts` and packages import each other's source. Only a local deploy bundles a program, into the home of the instance it is deployed to.
+- There is no build step for development. Bun runs TypeScript directly, so a program's `bin` points at `src/main.ts` and packages import each other's source. Only a local deploy bundles a program, into the directory of the instance it is deployed to.
 - Workspaces are `apps/*`, the programs, and `packages/*`, what they are made of. `scripts/` is not a workspace: it is the root's, and runs the project rather than being part of it.
 - Each package has its own `tsconfig.json` with an `include`, extending `tsconfig.base.json`. There are no project references: they need `composite` and declaration output, which conflict with `noEmit` and `allowImportingTsExtensions`. The root `tsconfig.json` covers the root config files and `scripts/`.
 - `noErrorTruncation` is on because Effect's types are long, and TypeScript otherwise cuts them short in error messages, often where the mismatch is.
@@ -107,7 +107,7 @@ scripts/
 
 - **One gateway.** Only the daemon touches the counters, so additions from any number of clients lose none.
 - **A package brings its own commands.** `counter` defines its RPC group, its handlers and its CLI. The program serves the group and includes the CLI, giving it a connection to the daemon.
-- **The port is the lock.** A daemon listens at `--hostname` and `--port`, and `serve` keeps its data in `--home`. A second daemon on the same port fails as it starts. Run from source, the data is in `.data`, and the port is derived from the working directory, so each checkout's commands ask its own daemon.
+- **The port is the lock.** A daemon listens at `--hostname` and `--port`, and `serve` keeps its data in `--data`. A second daemon on the same port fails as it starts. Run from source, the data is in `.data`, and the port is derived from the working directory, so each checkout's commands ask its own daemon.
 - **The build says what it is.** The deploy works out a version from the time and the commit, and `bun build --env 'BUILD_*'` writes it into the bundle. Run from source, the version is `dev`.
 - **Local deployment.** `bun run instances deploy live` runs `apps/daemon`'s `build` script, which runs the checks and bundles the program. It stops the daemon there with the build it replaces, copies the new bundle into `.instances/live/`, starts it in the background and waits until the process it started answers, or ends. `.instances/live/start.json` records the settings and process it was started with, so `stop` and `status` reach that daemon even after `config.ts` changes. What it prints goes to `.instances/live/output.log`. The scripts mirror the program's commands, flags and `status` line in `Program.ts`, and import none of its code.
 

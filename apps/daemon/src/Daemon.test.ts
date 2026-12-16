@@ -19,10 +19,13 @@ const serving = (address: Daemon.Address) =>
 
 // A port of its own for each test, below the ports systems give outgoing
 // connections (from 32768 on Linux, 49152 on macOS), which could hold it.
-const anAddress = Effect.map(Random.nextIntBetween(20_000, 30_000), (port) => ({
-  hostname: "127.0.0.1",
-  port,
-}));
+const randomAddress = Effect.map(
+  Random.nextIntBetween(20_000, 30_000),
+  (port) => ({
+    hostname: "127.0.0.1",
+    port,
+  })
+);
 
 // Its status, once it listens.
 const answering = (address: Daemon.Address) =>
@@ -33,7 +36,7 @@ const answering = (address: Daemon.Address) =>
 describe("Daemon.serve", () => {
   it.live("serves its actions and status at a port until stopped", () =>
     Effect.gen(function* () {
-      const address = yield* anAddress;
+      const address = yield* randomAddress;
       const running = yield* Effect.forkChild(serving(address));
 
       expect(yield* answering(address)).toStrictEqual({
@@ -58,7 +61,7 @@ describe("Daemon.serve", () => {
 
   it.live("fails when its port is taken", () =>
     Effect.gen(function* () {
-      const address = yield* anAddress;
+      const address = yield* randomAddress;
       const running = yield* Effect.forkChild(serving(address));
 
       yield* answering(address);

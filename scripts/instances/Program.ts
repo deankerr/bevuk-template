@@ -16,7 +16,7 @@ export const build = {
 // What an instance's daemon is started with, each as the flag of the same
 // name.
 export const Settings = Schema.Struct({
-  home: Schema.String,
+  data: Schema.String,
   hostname: Schema.String,
   port: Schema.Int,
 });
@@ -36,8 +36,8 @@ export const serve = (bundle: string, settings: Settings) =>
     bundle,
     "serve",
     ...addressFlags(settings),
-    "--home",
-    settings.home,
+    "--data",
+    settings.data,
   ] as const;
 
 export const status = (bundle: string, settings: Settings) =>
