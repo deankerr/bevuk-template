@@ -36,5 +36,5 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # the daemon run from source keeps its data here
 .data
 
-# daemon-control's instances
-.daemons
+# the instances scripts/instances deploys and runs
+.instances

@@ -20,7 +20,7 @@
     "knip": "knip",
     "test": "bun --bun vitest run",
     "dev": "bun apps/daemon/src/main.ts",
-    "daemon-control": "bun scripts/daemon-control/main.ts",
+    "instances": "bun scripts/instances/main.ts",
     "prepare": "effect-tsgo patch --oxlint && if git rev-parse --git-dir >/dev/null 2>&1; then lefthook install; fi"
   },
   "dependencies": {

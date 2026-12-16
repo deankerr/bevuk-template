@@ -12,7 +12,7 @@ import * as Daemon from "./Daemon.ts";
 // The daemon, and the commands that ask it, at `--hostname` and `--port`.
 // By default the port is derived from the working directory, so that a
 // daemon run from source in one checkout, keeping its data in `.data`, is
-// not asked by another's commands. `scripts/daemon-control/program.ts`
+// not asked by another's commands. `scripts/instances/Program.ts`
 // mirrors the commands and flags, for deployed instances.
 
 // `bun build --env 'BUILD_*'` writes the value into the bundle.

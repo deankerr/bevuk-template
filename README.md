@@ -11,7 +11,7 @@ bun run fix             # format and lint autofix
 bun run knip            # unused files, exports and dependencies
 bun run test            # every package's tests in one Vitest run
 bun run dev             # the daemon program from source: serve, status, stop, counter
-bun run daemon-control  # deploys and runs the daemons on this machine: deploy, start, stop, status, logs
+bun run instances       # deploys and runs the instances on this machine: deploy, start, stop, status, logs
 ```
 
 <!-- template -->
@@ -102,13 +102,13 @@ packages/
   counter/           what can be asked (`Counter`, an RPC group), what does it (`CounterHandlers`),
                      and the commands that ask it (`CounterCli`)
 scripts/
-  daemon-control/    deploys the program to the instances in `config.ts`, and runs them
+  instances/         deploys the program to the instances in `config.ts`, and runs them
 ```
 
 - **One gateway.** Only the daemon touches the counters, so increments from any number of clients lose none.
 - **A package brings its own commands.** `counter` defines its RPC group, its handlers and its CLI. The program serves the group and includes the CLI, giving it a connection to the daemon.
 - **The port is the lock.** A daemon listens at `--hostname` and `--port`, and `serve` keeps its data in `--home`. A second daemon on the same port fails as it starts. Run from source, the data is in `.data`, and the port is derived from the working directory, so each checkout's commands ask its own daemon.
 - **The build says what it is.** The deploy works out a version from the time and the commit, and `bun build --env 'BUILD_*'` writes it into the bundle. Run from source, the version is `dev`.
-- **Local deployment.** `bun run daemon-control deploy live` runs `apps/daemon`'s `build` script, which runs the checks and bundles the program. It stops the daemon there with the build it replaces, copies the new bundle into `.daemons/live/`, starts it in the background and waits until the process it started answers, or ends. `.daemons/live/instance.json` records the flags and process it was started with, so `stop` and `status` reach that daemon even after `config.ts` changes. What it prints goes to `.daemons/live/output.log`. The scripts mirror the program's commands, flags and `status` line in `program.ts`, and import none of its code.
+- **Local deployment.** `bun run instances deploy live` runs `apps/daemon`'s `build` script, which runs the checks and bundles the program. It stops the daemon there with the build it replaces, copies the new bundle into `.instances/live/`, starts it in the background and waits until the process it started answers, or ends. `.instances/live/start.json` records the settings and process it was started with, so `stop` and `status` reach that daemon even after `config.ts` changes. What it prints goes to `.instances/live/output.log`. The scripts mirror the program's commands, flags and `status` line in `Program.ts`, and import none of its code.
 
 To start a project from it, follow the instructions at the top of `AGENTS.md`.
