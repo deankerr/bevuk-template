@@ -99,13 +99,13 @@ The demo is a set of counters kept by a daemon. It is laid out as AGENTS.md's Mo
 apps/
   daemon/            the program: `serve` is the daemon, `status`, `stop` and `counter` ask it
 packages/
-  counter/           what can be asked (`Counter`, an RPC group), what does it (`CounterHandlers`),
+  counter/           what can be asked (`Counter.Rpcs`, an RPC group), what does it (`CounterHandlers`),
                      and the commands that ask it (`CounterCli`)
 scripts/
   instances/         deploys the program to the instances in `config.ts`, and runs them
 ```
 
-- **One gateway.** Only the daemon touches the counters, so increments from any number of clients lose none.
+- **One gateway.** Only the daemon touches the counters, so additions from any number of clients lose none.
 - **A package brings its own commands.** `counter` defines its RPC group, its handlers and its CLI. The program serves the group and includes the CLI, giving it a connection to the daemon.
 - **The port is the lock.** A daemon listens at `--hostname` and `--port`, and `serve` keeps its data in `--home`. A second daemon on the same port fails as it starts. Run from source, the data is in `.data`, and the port is derived from the working directory, so each checkout's commands ask its own daemon.
 - **The build says what it is.** The deploy works out a version from the time and the commit, and `bun build --env 'BUILD_*'` writes it into the bundle. Run from source, the version is `dev`.

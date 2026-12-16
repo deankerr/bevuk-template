@@ -10,48 +10,48 @@ const name = Argument.String("name").pipe(Argument.withSchema(Counter.Name));
 
 const get = Command.make("get", { name }, (input) =>
   Effect.gen(function* () {
-    const counter = yield* Counter.Client;
+    const counters = yield* Counter.Client;
 
-    yield* Console.log(yield* counter.Get(input));
+    yield* Console.log(yield* counters.Get(input));
   })
 ).pipe(Command.withDescription("Prints a counter's count"));
 
-const increment = Command.make(
-  "increment",
+const add = Command.make(
+  "add",
   {
-    by: Flag.Int("by").pipe(
-      Flag.withDescription("What to add"),
+    amount: Flag.Int("amount").pipe(
+      Flag.withDescription("What to add, which may be negative"),
       Flag.withDefault(1)
     ),
     name,
   },
   (input) =>
     Effect.gen(function* () {
-      const counter = yield* Counter.Client;
+      const counters = yield* Counter.Client;
 
-      yield* Console.log(yield* counter.Increment(input));
+      yield* Console.log(yield* counters.Add(input));
     })
 ).pipe(Command.withDescription("Adds to a counter, and prints its count"));
 
-const clear = Command.make("clear", { name }, (input) =>
+const remove = Command.make("remove", { name }, (input) =>
   Effect.gen(function* () {
-    const counter = yield* Counter.Client;
+    const counters = yield* Counter.Client;
 
-    yield* counter.Clear(input);
+    yield* counters.Remove(input);
   })
-).pipe(Command.withDescription("Sets a counter back to 0"));
+).pipe(Command.withDescription("Removes a counter, which then counts 0 again"));
 
 const list = Command.make("list", {}, () =>
   Effect.gen(function* () {
-    const counter = yield* Counter.Client;
+    const counters = yield* Counter.Client;
 
-    for (const entry of yield* counter.List()) {
-      yield* Console.log(`${entry.name}\t${entry.count}`);
+    for (const counter of yield* counters.List()) {
+      yield* Console.log(`${counter.name}\t${counter.count}`);
     }
   })
 ).pipe(Command.withDescription("Prints every counter and its count"));
 
 export const command = Command.make("counter").pipe(
   Command.withDescription("Counters, kept by the daemon"),
-  Command.withSubcommands([get, increment, clear, list])
+  Command.withSubcommands([get, add, remove, list])
 );

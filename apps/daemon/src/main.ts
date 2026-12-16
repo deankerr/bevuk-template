@@ -61,7 +61,7 @@ const serve = Command.make(
     Effect.gen(function* () {
       yield* Daemon.serve({
         address: yield* address,
-        group: Counter.Counter,
+        group: Counter.Rpcs,
         handlers: CounterHandlers.layer.pipe(
           Layer.provide(KeyValueStore.layerFileSystem(`${home}/counter`))
         ),

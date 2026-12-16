@@ -10,62 +10,62 @@ import * as CounterHandlers from "./CounterHandlers.ts";
 // store they keep the counts in.
 const client = Layer.effect(
   Counter.Client,
-  RpcTest.makeClient(Counter.Counter)
+  RpcTest.makeClient(Counter.Rpcs)
 ).pipe(
   Layer.provide(CounterHandlers.layer),
   Layer.provideMerge(KeyValueStore.layerMemory)
 );
 
 describe("CounterHandlers.layer", () => {
-  it.effect("counts from 0, and back to 0 when cleared", () =>
+  it.effect("counts from 0, and from 0 again once removed", () =>
     Effect.gen(function* () {
-      const counter = yield* Counter.Client;
+      const counters = yield* Counter.Client;
 
-      expect(yield* counter.Get({ name: "a" })).toBe(0);
-      expect(yield* counter.Increment({ by: 1, name: "a" })).toBe(1);
-      expect(yield* counter.Increment({ by: 5, name: "a" })).toBe(6);
+      expect(yield* counters.Get({ name: "a" })).toBe(0);
+      expect(yield* counters.Add({ amount: 1, name: "a" })).toBe(1);
+      expect(yield* counters.Add({ amount: 5, name: "a" })).toBe(6);
 
-      yield* counter.Clear({ name: "a" });
+      yield* counters.Remove({ name: "a" });
 
-      expect(yield* counter.Get({ name: "a" })).toBe(0);
+      expect(yield* counters.Get({ name: "a" })).toBe(0);
     }).pipe(Effect.provide(client))
   );
 
   it.effect("lists every counter, by name", () =>
     Effect.gen(function* () {
-      const counter = yield* Counter.Client;
+      const counters = yield* Counter.Client;
 
-      yield* counter.Increment({ by: 2, name: "b" });
-      yield* counter.Increment({ by: 1, name: "a" });
+      yield* counters.Add({ amount: 2, name: "b" });
+      yield* counters.Add({ amount: 1, name: "a" });
 
-      expect(yield* counter.List()).toStrictEqual([
+      expect(yield* counters.List()).toStrictEqual([
         { count: 1, name: "a" },
         { count: 2, name: "b" },
       ]);
     }).pipe(Effect.provide(client))
   );
 
-  it.effect("loses no increment made at the same time as others", () =>
+  it.effect("loses no addition made at the same time as others", () =>
     Effect.gen(function* () {
-      const counter = yield* Counter.Client;
+      const counters = yield* Counter.Client;
 
       yield* Effect.all(
-        Array.replicate(counter.Increment({ by: 1, name: "a" }), 50),
+        Array.replicate(counters.Add({ amount: 1, name: "a" }), 50),
         { concurrency: "unbounded" }
       );
 
-      expect(yield* counter.Get({ name: "a" })).toBe(50);
+      expect(yield* counters.Get({ name: "a" })).toBe(50);
     }).pipe(Effect.provide(client))
   );
 
   it.effect("fails with StoreFailure when a count cannot be read", () =>
     Effect.gen(function* () {
-      const counter = yield* Counter.Client;
+      const counters = yield* Counter.Client;
       const store = yield* KeyValueStore.KeyValueStore;
 
       yield* store.set("a", "not a count");
 
-      const failure = yield* Effect.flip(counter.Get({ name: "a" }));
+      const failure = yield* Effect.flip(counters.Get({ name: "a" }));
 
       expect(failure).toBeInstanceOf(Counter.StoreFailure);
     }).pipe(Effect.provide(client))

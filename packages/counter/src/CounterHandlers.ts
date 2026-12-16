@@ -5,7 +5,7 @@ import * as Counter from "./Counter.ts";
 
 // A store that fails is logged here, and told to the client as
 // `Counter.StoreFailure`.
-const stored = <A, R>(
+const asLoggedStoreFailure = <A, R>(
   effect: Effect.Effect<A, { readonly message: string }, R>
 ) =>
   effect.pipe(
@@ -16,54 +16,55 @@ const stored = <A, R>(
   );
 
 // What each action does, over a `KeyValueStore` that nothing else writes.
-export const layer = Counter.Counter.toLayer(
+export const layer = Counter.Rpcs.toLayer(
   Effect.gen(function* () {
-    const keys = yield* KeyValueStore.KeyValueStore;
-    const store = KeyValueStore.toSchemaStore(keys, Schema.Int);
-    // One action at a time, so that no increment reads a count that another
+    const store = yield* KeyValueStore.KeyValueStore;
+    const counts = KeyValueStore.toSchemaStore(store, Schema.Int);
+    // One action at a time, so that no addition reads a count that another
     // is about to replace, and no read meets a count half written.
     const access = yield* Semaphore.make(1);
 
-    const get = (name: string) =>
+    const countOf = (name: string) =>
       Effect.map(
-        store.get(name),
+        counts.get(name),
         Option.getOrElse(() => 0)
       );
 
-    return Counter.Counter.of({
-      Clear: ({ name }) =>
-        store
-          .remove(name)
-          .pipe(
-            Effect.andThen(
-              Effect.logInfo("cleared").pipe(Effect.annotateLogs({ name }))
-            ),
-            access.withPermits(1),
-            stored
-          ),
-
-      Get: ({ name }) => get(name).pipe(access.withPermits(1), stored),
-
-      Increment: ({ by, name }) =>
+    return Counter.Rpcs.of({
+      Add: ({ amount, name }) =>
         Effect.gen(function* () {
-          const count = (yield* get(name)) + by;
+          const count = (yield* countOf(name)) + amount;
 
-          yield* store.set(name, count);
-          yield* Effect.logInfo("incremented").pipe(
-            Effect.annotateLogs({ count, name })
+          yield* counts.set(name, count);
+          yield* Effect.logInfo("added").pipe(
+            Effect.annotateLogs({ amount, count, name })
           );
 
           return count;
-        }).pipe(access.withPermits(1), stored),
+        }).pipe(access.withPermits(1), asLoggedStoreFailure),
+
+      Get: ({ name }) =>
+        countOf(name).pipe(access.withPermits(1), asLoggedStoreFailure),
 
       List: () =>
         Effect.gen(function* () {
-          const names = Array.sort(yield* keys.keys, String.Order);
+          const names = Array.sort(yield* store.keys, String.Order);
 
           return yield* Effect.forEach(names, (name) =>
-            Effect.map(get(name), (count) => ({ count, name }))
+            Effect.map(countOf(name), (count) => ({ count, name }))
           );
-        }).pipe(access.withPermits(1), stored),
+        }).pipe(access.withPermits(1), asLoggedStoreFailure),
+
+      Remove: ({ name }) =>
+        counts
+          .remove(name)
+          .pipe(
+            Effect.andThen(
+              Effect.logInfo("removed").pipe(Effect.annotateLogs({ name }))
+            ),
+            access.withPermits(1),
+            asLoggedStoreFailure
+          ),
     });
   })
 );
