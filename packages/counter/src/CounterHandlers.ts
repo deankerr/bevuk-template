@@ -8,9 +8,9 @@ export const layer = Counter.Counter.toLayer(
   Effect.gen(function* () {
     const keys = yield* KeyValueStore.KeyValueStore;
     const store = KeyValueStore.toSchemaStore(keys, Schema.Int);
-    // One write at a time, so that no increment reads a count that another
-    // is about to replace.
-    const writing = yield* Semaphore.make(1);
+    // One action at a time, so that no increment reads a count that another
+    // is about to replace, and no read meets a count half written.
+    const access = yield* Semaphore.make(1);
 
     const get = (name: string) =>
       Effect.map(
@@ -26,11 +26,11 @@ export const layer = Counter.Counter.toLayer(
             Effect.andThen(
               Effect.logInfo("cleared").pipe(Effect.annotateLogs({ name }))
             ),
-            writing.withPermits(1),
+            access.withPermits(1),
             Effect.orDie
           ),
 
-      Get: ({ name }) => Effect.orDie(get(name)),
+      Get: ({ name }) => get(name).pipe(access.withPermits(1), Effect.orDie),
 
       Increment: ({ by, name }) =>
         Effect.gen(function* () {
@@ -42,7 +42,7 @@ export const layer = Counter.Counter.toLayer(
           );
 
           return count;
-        }).pipe(writing.withPermits(1), Effect.orDie),
+        }).pipe(access.withPermits(1), Effect.orDie),
 
       List: () =>
         Effect.gen(function* () {
@@ -51,7 +51,7 @@ export const layer = Counter.Counter.toLayer(
           return yield* Effect.forEach(names, (name) =>
             Effect.map(get(name), (count) => ({ count, name }))
           );
-        }).pipe(writing.withPermits(1), Effect.orDie),
+        }).pipe(access.withPermits(1), Effect.orDie),
     });
   })
 );
