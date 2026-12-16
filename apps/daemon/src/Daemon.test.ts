@@ -17,8 +17,9 @@ const serving = (address: Daemon.Address) =>
     version: "test",
   });
 
-// A port of its own for each test, so that they can run at once.
-const anAddress = Effect.map(Random.nextIntBetween(40_000, 50_000), (port) => ({
+// A port of its own for each test, below the ports systems give outgoing
+// connections (from 32768 on Linux, 49152 on macOS), which could hold it.
+const anAddress = Effect.map(Random.nextIntBetween(20_000, 30_000), (port) => ({
   hostname: "127.0.0.1",
   port,
 }));
@@ -55,7 +56,7 @@ describe("Daemon.serve", () => {
     }).pipe(Effect.provide(BunServices.layer))
   );
 
-  it.live("fails when another process has the port", () =>
+  it.live("fails when its port is taken", () =>
     Effect.gen(function* () {
       const address = yield* anAddress;
       const running = yield* Effect.forkChild(serving(address));
