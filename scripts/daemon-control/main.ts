@@ -85,29 +85,50 @@ const stop = Effect.fn("stop")(function* (target: Instance) {
 const isAlive = (pid: number) =>
   Effect.try(() => process.kill(pid, 0)).pipe(Effect.isSuccess);
 
-// Starts the instance in the background, and waits until the process it
-// started answers, or ends.
-const start = Effect.fn("start")(function* (target: Instance) {
-  const files = yield* FileSystem.FileSystem;
-  const record = yield* started(target);
-  const running = yield* Effect.option(status(target));
+// Whether the process that printed a status line is the one the record
+// says daemon-control started.
+const startedBy = (
+  record: Option.Option<typeof Started.Type>,
+  printed: string
+) =>
+  Option.exists(record, (it) =>
+    Option.contains(Program.pidOf(printed), it.pid)
+  );
 
-  if (Option.isSome(running)) {
-    return Option.exists(record, (it) =>
-      Option.contains(Program.pidOf(running.value), it.pid)
-    )
-      ? yield* say(target, `already running, ${running.value}`)
-      : yield* failed(
-          `${target.name}: a process daemon-control did not start answers there, ${running.value}`
-        );
+// What starting an instance that already answers comes to: nothing to do
+// when daemon-control started it, and a failure when some other process is
+// in its place.
+const alreadyAnswered = Effect.fn("alreadyAnswered")(function* (
+  target: Instance,
+  printed: string
+) {
+  if (startedBy(yield* started(target), printed)) {
+    return yield* say(target, `already running, ${printed}`);
   }
 
-  yield* files.makeDirectory(target.directory, { recursive: true });
+  return yield* failed(
+    `${target.name}: a process daemon-control did not start answers there, ${printed}`
+  );
+});
 
-  const printedBefore = yield* files.stat(target.output).pipe(
+// How much the instance has printed, in bytes.
+const outputSize = Effect.fn("outputSize")(function* (target: Instance) {
+  const files = yield* FileSystem.FileSystem;
+
+  return yield* files.stat(target.output).pipe(
     Effect.map((info) => Number(info.size)),
     Effect.orElseSucceed(() => 0)
   );
+});
+
+// Starts the instance's daemon in the background, records it, and gives
+// its process id.
+const launchRecorded = Effect.fn("launchRecorded")(function* (
+  target: Instance
+) {
+  const files = yield* FileSystem.FileSystem;
+
+  yield* files.makeDirectory(target.directory, { recursive: true });
 
   const pid = yield* launch(
     Program.serve(target.bundle, target.flags),
@@ -119,10 +140,16 @@ const start = Effect.fn("start")(function* (target: Instance) {
     yield* Schema.encodeEffect(Started)({ flags: target.flags, pid })
   );
 
+  return pid;
+});
+
+// The status line of the process, once it answers, or nothing when it ends
+// first. Fails when it neither answers nor ends in 30 seconds.
+const answerFrom = (target: Instance, pid: number) => {
   const ours = (printed: string) =>
     Option.contains(Program.pidOf(printed), pid);
 
-  const waited = yield* Effect.all({
+  return Effect.all({
     alive: isAlive(pid),
     answered: Effect.option(
       output(Program.status(target.bundle, target.flags))
@@ -130,8 +157,9 @@ const start = Effect.fn("start")(function* (target: Instance) {
   }).pipe(
     Effect.repeat({
       schedule: Schedule.spaced("100 millis"),
-      until: ({ alive, answered: some }) => Option.exists(some, ours) || !alive,
+      until: ({ alive, answered }) => Option.exists(answered, ours) || !alive,
     }),
+    Effect.map(({ answered }) => Option.filter(answered, ours)),
     Effect.timeoutOrElse({
       duration: "30 seconds",
       orElse: () =>
@@ -140,20 +168,42 @@ const start = Effect.fn("start")(function* (target: Instance) {
         ),
     })
   );
+};
 
-  const answered = Option.filter(waited.answered, ours);
+// Fails with what an instance that ended before it answered printed since
+// `printedBefore` bytes, and drops its record.
+const endedEarly = Effect.fn("endedEarly")(function* (
+  target: Instance,
+  printedBefore: number
+) {
+  const files = yield* FileSystem.FileSystem;
+  const printed = yield* files.readFile(target.output);
 
-  if (Option.isNone(answered)) {
-    const printed = yield* files.readFile(target.output);
+  yield* files.remove(target.record, { force: true });
 
-    yield* files.remove(target.record, { force: true });
+  return yield* failed(
+    `${target.name}: ended before it answered. It printed:\n${String.trim(new TextDecoder().decode(printed.subarray(printedBefore)))}`
+  );
+});
 
-    return yield* failed(
-      `${target.name}: ended before it answered. It printed:\n${String.trim(new TextDecoder().decode(printed.subarray(printedBefore)))}`
-    );
+// Starts the instance in the background, and waits until the process it
+// started answers, or ends.
+const start = Effect.fn("start")(function* (target: Instance) {
+  const running = yield* Effect.option(status(target));
+
+  if (Option.isSome(running)) {
+    return yield* alreadyAnswered(target, running.value);
   }
 
-  yield* say(target, `started, ${answered.value}`);
+  const printedBefore = yield* outputSize(target);
+  const pid = yield* launchRecorded(target);
+  const answer = yield* answerFrom(target, pid);
+
+  if (Option.isNone(answer)) {
+    return yield* endedEarly(target, printedBefore);
+  }
+
+  yield* say(target, `started, ${answer.value}`);
 });
 
 // Builds the source as it is, stops the instance, puts the build where the
@@ -209,10 +259,8 @@ const statusCommand = Command.make(
           Effect.catchTag("UserError", (error) => Effect.succeed(error.message))
         );
 
-        const stranger = Option.exists(
-          Program.pidOf(printed),
-          (pid) => !Option.exists(record, (it) => it.pid === pid)
-        );
+        const stranger =
+          Option.isSome(Program.pidOf(printed)) && !startedBy(record, printed);
 
         yield* say(
           target,
