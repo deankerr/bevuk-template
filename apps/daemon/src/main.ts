@@ -85,7 +85,9 @@ const stop = Command.make("stop", {}, () =>
 
     yield* Daemon.stop(at).pipe(
       Effect.andThen(Console.log(`stopped the daemon at ${said}`)),
-      Effect.catchTag("RpcClientError", () =>
+      // Only a connection that does not open means nothing is there: a
+      // process that answers in some other way is still in the way.
+      Effect.catchReason("RpcClientError", "SocketOpenError", () =>
         Console.log(`no daemon was running at ${said}`)
       )
     );
