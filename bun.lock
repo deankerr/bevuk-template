@@ -23,8 +23,8 @@
         "vitest": "catalog:",
       },
     },
-    "apps/daemon": {
-      "name": "@bevuk-template/daemon",
+    "apps/demo": {
+      "name": "@bevuk-template/demo",
       "dependencies": {
         "@bevuk-template/counter": "workspace:*",
         "@effect/platform-bun": "catalog:",
@@ -63,7 +63,7 @@
 
     "@bevuk-template/counter": ["@bevuk-template/counter@workspace:packages/counter"],
 
-    "@bevuk-template/daemon": ["@bevuk-template/daemon@workspace:apps/daemon"],
+    "@bevuk-template/demo": ["@bevuk-template/demo@workspace:apps/demo"],
 
     "@clack/core": ["@clack/core@1.6.0", "", { "dependencies": { "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-4GZynIB2IIe431odxesswvWTCP6orvqd6e2b07b3VFWBQRqUqIHc/EPIZwFoKS692QBp+ooPuXKaJV8g4kXuYA=="],
 

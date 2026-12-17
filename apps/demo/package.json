@@ -1,9 +1,9 @@
 {
-  "name": "@bevuk-template/daemon",
+  "name": "@bevuk-template/demo",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun run --cwd ../.. check && bun run --cwd ../.. knip && bun run --cwd ../.. test && bun build src/main.ts --target bun --outfile dist/daemon.js --env 'BUILD_*'",
+    "build": "bun run --cwd ../.. check && bun run --cwd ../.. knip && bun run --cwd ../.. test && bun build src/main.ts --target bun --outfile dist/demo.js --env 'BUILD_*'",
     "test": "bun --bun vitest run --config ../../vitest.config.ts \"$PWD/\""
   },
   "dependencies": {

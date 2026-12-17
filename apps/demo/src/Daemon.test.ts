@@ -9,7 +9,7 @@ const Echo = RpcGroup.make(
   Rpc.make("Echo", { payload: { text: Schema.String }, success: Schema.String })
 );
 
-const serving = (address: Daemon.Address) =>
+const serveEcho = (address: Daemon.Address) =>
   Daemon.serve({
     address,
     group: Echo,
@@ -27,8 +27,7 @@ const randomAddress = Effect.map(
   })
 );
 
-// Its status, once it listens.
-const answering = (address: Daemon.Address) =>
+const statusOnceListening = (address: Daemon.Address) =>
   Daemon.status(address).pipe(
     Effect.retry({ schedule: Schedule.spaced("10 millis"), times: 100 })
   );
@@ -37,9 +36,9 @@ describe("Daemon.serve", () => {
   it.live("serves its actions and status at a port until stopped", () =>
     Effect.gen(function* () {
       const address = yield* randomAddress;
-      const running = yield* Effect.forkChild(serving(address));
+      const fiber = yield* Effect.forkChild(serveEcho(address));
 
-      expect(yield* answering(address)).toStrictEqual({
+      expect(yield* statusOnceListening(address)).toStrictEqual({
         pid: process.pid,
         version: "test",
       });
@@ -51,7 +50,7 @@ describe("Daemon.serve", () => {
       expect(echoed).toBe("hello");
 
       yield* Daemon.stop(address);
-      yield* Fiber.join(running);
+      yield* Fiber.join(fiber);
 
       expect(
         Result.isFailure(yield* Effect.result(Daemon.status(address)))
@@ -62,16 +61,16 @@ describe("Daemon.serve", () => {
   it.live("fails when its port is taken", () =>
     Effect.gen(function* () {
       const address = yield* randomAddress;
-      const running = yield* Effect.forkChild(serving(address));
+      const fiber = yield* Effect.forkChild(serveEcho(address));
 
-      yield* answering(address);
+      yield* statusOnceListening(address);
 
-      const second = yield* Effect.result(serving(address));
+      const second = yield* Effect.result(serveEcho(address));
 
       expect(Result.isFailure(second)).toBeTruthy();
 
       yield* Daemon.stop(address);
-      yield* Fiber.join(running);
+      yield* Fiber.join(fiber);
     }).pipe(Effect.provide(BunServices.layer))
   );
 });

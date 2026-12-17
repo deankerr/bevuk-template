@@ -26,6 +26,9 @@ export interface Address {
   readonly port: number;
 }
 
+export const formatAddress = ({ hostname, port }: Address) =>
+  `${hostname}:${port}`;
+
 const Status = Schema.Struct({
   pid: Schema.Int,
   version: Schema.String,
@@ -72,7 +75,7 @@ class StillRunning extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("StillRunning", { hostname: Schema.String, port: Schema.Int }) {
   override get message() {
-    return `the daemon at ${this.hostname}:${this.port} still answers after being asked to stop`;
+    return `the daemon at ${formatAddress(this)} still answers after being asked to stop`;
   }
 }
 

@@ -33,10 +33,10 @@ const StartRecord = Schema.fromJsonString(
 
 // Where an instance keeps its build, its start record and its log.
 const instanceNamed = (name: Name) => {
-  const directory = `.instances/${name}`;
+  const directory = `.daemon-control/${name}`;
 
   return {
-    bundle: `${directory}/daemon.js`,
+    bundle: `${directory}/${Program.bundleName}`,
     directory,
     log: `${directory}/output.log`,
     name,
@@ -96,7 +96,7 @@ const isRecordedProcess = (
   );
 
 // What starting an instance that already answers comes to: nothing to do
-// when these scripts started it, and a failure when some other process is
+// when daemon-control started it, and a failure when some other process is
 // in its place.
 const alreadyAnswered = Effect.fn("alreadyAnswered")(function* (
   instance: Instance,
@@ -107,7 +107,7 @@ const alreadyAnswered = Effect.fn("alreadyAnswered")(function* (
   }
 
   return yield* failed(
-    `${instance.name}: a process these scripts did not start answers there, ${statusLine}`
+    `${instance.name}: a process daemon-control did not start answers there, ${statusLine}`
   );
 });
 
@@ -269,7 +269,9 @@ const statusCommand = Command.make(
 
         yield* say(
           instance,
-          stranger ? `${printed}, not a process these scripts started` : printed
+          stranger
+            ? `${printed}, not a process daemon-control started`
+            : printed
         );
       }),
       { discard: true }
@@ -301,7 +303,7 @@ const logs = Command.make(
     ])
 ).pipe(Command.withDescription("Prints what an instance has printed"));
 
-const command = Command.make("instances").pipe(
+const command = Command.make("daemon-control").pipe(
   Command.withDescription("Deploys and runs the instances on this machine"),
   Command.withSubcommands([
     statusCommand,

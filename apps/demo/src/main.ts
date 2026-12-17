@@ -12,14 +12,14 @@ import * as Daemon from "./Daemon.ts";
 // The daemon, and the commands that ask it, at `--hostname` and `--port`.
 // By default the port is derived from the working directory, so that a
 // daemon run from source in one checkout, keeping its data in `.data`, is
-// not asked by another's commands. `scripts/instances/Program.ts`
+// not asked by another's commands. `scripts/daemon-control/Program.ts`
 // mirrors the commands and flags, for deployed instances.
 
 // `bun build --env 'BUILD_*'` writes the value into the bundle.
 // oxlint-disable-next-line effecttsgo/process-env -- Bun replaces only this exact expression.
 const version = process.env.BUILD_VERSION ?? "dev";
 
-const daemon = Command.make("daemon").pipe(
+const demo = Command.make("demo").pipe(
   Command.withDescription("Counters, kept by a daemon"),
   Command.withSharedFlags({
     hostname: Flag.String("hostname").pipe(
@@ -35,9 +35,9 @@ const daemon = Command.make("daemon").pipe(
   })
 );
 
-// The daemon the flags name.
-const addressFromFlags = Effect.gen(function* () {
-  const { hostname, port } = yield* daemon;
+// Where the daemon listens, by the flags or else the defaults.
+const daemonAddress = Effect.gen(function* () {
+  const { hostname, port } = yield* demo;
   const paths = yield* Path.Path;
 
   return {
@@ -52,18 +52,18 @@ const addressFromFlags = Effect.gen(function* () {
 const serve = Command.make(
   "serve",
   {
-    data: Flag.String("data").pipe(
+    dataDir: Flag.String("data-dir").pipe(
       Flag.withDescription("The directory the daemon keeps its data in"),
       Flag.withDefault(".data")
     ),
   },
-  ({ data }) =>
+  ({ dataDir }) =>
     Effect.gen(function* () {
       yield* Daemon.serve({
-        address: yield* addressFromFlags,
+        address: yield* daemonAddress,
         group: Counter.Rpcs,
         handlers: CounterHandlers.layer.pipe(
-          Layer.provide(KeyValueStore.layerFileSystem(`${data}/counter`))
+          Layer.provide(KeyValueStore.layerFileSystem(`${dataDir}/counter`))
         ),
         version,
       });
@@ -72,23 +72,26 @@ const serve = Command.make(
 
 const status = Command.make("status", {}, () =>
   Effect.gen(function* () {
-    const running = yield* Daemon.status(yield* addressFromFlags);
+    const daemonStatus = yield* Daemon.status(yield* daemonAddress);
 
-    yield* Console.log(`version=${running.version} pid=${running.pid}`);
+    yield* Console.log(
+      `version=${daemonStatus.version} pid=${daemonStatus.pid}`
+    );
   })
 ).pipe(Command.withDescription("Says what the daemon is running"));
 
 const stop = Command.make("stop", {}, () =>
   Effect.gen(function* () {
-    const address = yield* addressFromFlags;
-    const endpoint = `${address.hostname}:${address.port}`;
+    const address = yield* daemonAddress;
 
     yield* Daemon.stop(address).pipe(
-      Effect.andThen(Console.log(`stopped the daemon at ${endpoint}`)),
+      Effect.andThen(
+        Console.log(`stopped the daemon at ${Daemon.formatAddress(address)}`)
+      ),
       // Only a connection that does not open means nothing is there: a
       // process that answers in some other way is still in the way.
       Effect.catchReason("RpcClientError", "SocketOpenError", () =>
-        Console.log(`no daemon was running at ${endpoint}`)
+        Console.log(`no daemon was running at ${Daemon.formatAddress(address)}`)
       )
     );
   })
@@ -101,7 +104,7 @@ const stop = Command.make("stop", {}, () =>
 const counter = CounterCli.command.pipe(
   Command.provide(
     Layer.unwrap(
-      Effect.map(addressFromFlags, (address) =>
+      Effect.map(daemonAddress, (address) =>
         Counter.Client.layer.pipe(Layer.provide(Daemon.connect(address)))
       )
     )
@@ -114,20 +117,20 @@ const innermost = (error: Error): Error =>
   Predicate.isError(error.cause) ? innermost(error.cause) : error;
 
 // Prints the error, and has the program end with code 1.
-const exitWithError = (error: Error) =>
+const reportFailure = (error: Error) =>
   Console.error(innermost(error).message).pipe(
     Effect.andThen(Effect.sync(() => (process.exitCode = 1)))
   );
 
 BunRuntime.runMain(
-  daemon.pipe(
+  demo.pipe(
     Command.withSubcommands([serve, status, stop, counter]),
     Command.run({ version }),
     Effect.catchTags({
-      RpcClientError: (error) => exitWithError(error.reason),
-      SocketServerError: exitWithError,
-      StillRunning: exitWithError,
-      StoreFailure: exitWithError,
+      RpcClientError: (error) => reportFailure(error.reason),
+      SocketServerError: reportFailure,
+      StillRunning: reportFailure,
+      StoreFailure: reportFailure,
     }),
     Effect.provide(BunServices.layer)
   )
