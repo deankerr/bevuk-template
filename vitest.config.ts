@@ -3,8 +3,8 @@ import path from "node:path";
 
 import { defineConfig } from "vitest/config";
 
-// Each package and app is a project of its own.
-const roots = ["apps", "packages"].flatMap((group) =>
+// Each package, app and directory of scripts is a project of its own.
+const roots = ["apps", "packages", "scripts"].flatMap((group) =>
   readdirSync(path.join(import.meta.dirname, group)).map((name) => ({
     name,
     root: path.join(import.meta.dirname, group, name),

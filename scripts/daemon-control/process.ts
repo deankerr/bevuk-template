@@ -1,5 +1,4 @@
-import { Array, Effect, Stream, String } from "effect";
-import { CliError } from "effect/cli";
+import { Array, Effect, Schema, Stream, String } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 type Command = readonly [string, ...Array<string>];
@@ -10,24 +9,22 @@ interface Options {
   readonly env?: Record<string, string>;
 }
 
-// An operation did not come to what it was for. The message is all that is
-// said.
-export const failed = (message: string) =>
-  new CliError.UserError({ cause: message, userMessage: message });
+// A program ended with an error. The message is what it printed, where that
+// was not already on the terminal.
+class ProcessFailure extends Schema.TaggedError<
+  ProcessFailure,
+  { readonly brand: unique symbol }
+>()("ProcessFailure", { message: Schema.String }) {}
 
 const make = (
   [program, ...parameters]: Command,
   options: Options & ChildProcess.CommandOptions
 ) => ChildProcess.make(program, parameters, { ...options, extendEnv: true });
 
-// Runs a program and gives what it printed. One that ends with an error
-// fails with what it printed.
-export const output = Effect.fn("output")(function* (
-  command: Command,
-  options: Options = {}
-) {
+// Runs a program and gives what it printed.
+export const output = Effect.fn("output")(function* (command: Command) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const child = yield* spawner.spawn(make(command, options));
+  const child = yield* spawner.spawn(make(command, {}));
 
   const [printed, code] = yield* Effect.all(
     [Stream.mkString(Stream.decodeText(child.all)), child.exitCode],
@@ -35,7 +32,7 @@ export const output = Effect.fn("output")(function* (
   );
 
   if (code !== ChildProcessSpawner.ExitCode(0)) {
-    return yield* failed(String.trim(printed));
+    return yield* new ProcessFailure({ message: String.trim(printed) });
   }
 
   return String.trim(printed);
@@ -53,7 +50,9 @@ export const attached = Effect.fn("attached")(function* (
   );
 
   if ((yield* child.exitCode) !== ChildProcessSpawner.ExitCode(0)) {
-    return yield* failed(`${Array.join(command, " ")} failed.`);
+    return yield* new ProcessFailure({
+      message: `${Array.join(command, " ")} failed.`,
+    });
   }
 }, Effect.scoped);
 
@@ -80,3 +79,7 @@ export const launch = Effect.fn("launch")(function* (
 
   return child.pid;
 }, Effect.scoped);
+
+// Signal 0 delivers nothing, and fails when there is no such process.
+export const isAlive = (pid: number) =>
+  Effect.try(() => process.kill(pid, 0)).pipe(Effect.isSuccess);
