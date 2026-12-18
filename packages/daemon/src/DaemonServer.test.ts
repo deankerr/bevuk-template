@@ -4,17 +4,18 @@ import { Effect, Fiber, Random, Result, Schedule, Schema } from "effect";
 import { Rpc, RpcClient, RpcGroup } from "effect/rpc";
 
 import * as Daemon from "./Daemon.ts";
+import * as DaemonServer from "./DaemonServer.ts";
 
 const Echo = RpcGroup.make(
   Rpc.make("Echo", { payload: { text: Schema.String }, success: Schema.String })
 );
 
 const serveEcho = (address: Daemon.Address) =>
-  Daemon.serve({
+  DaemonServer.serve({
     address,
     group: Echo,
+    buildId: "test",
     handlers: Echo.toLayer({ Echo: ({ text }) => Effect.succeed(text) }),
-    version: "test",
   });
 
 // A port of its own for each test, below the ports systems give outgoing
@@ -32,15 +33,15 @@ const statusOnceListening = (address: Daemon.Address) =>
     Effect.retry({ schedule: Schedule.spaced("10 millis"), times: 100 })
   );
 
-describe("Daemon.serve", () => {
+describe("DaemonServer.serve", () => {
   it.live("serves its actions and status at a port until stopped", () =>
     Effect.gen(function* () {
       const address = yield* randomAddress;
       const fiber = yield* Effect.forkChild(serveEcho(address));
 
       expect(yield* statusOnceListening(address)).toStrictEqual({
+        buildId: "test",
         pid: process.pid,
-        version: "test",
       });
 
       const echoed = yield* Effect.flatMap(RpcClient.make(Echo), (echo) =>
@@ -49,12 +50,16 @@ describe("Daemon.serve", () => {
 
       expect(echoed).toBe("hello");
 
-      yield* Daemon.stop(address);
+      expect(yield* Daemon.stop(address)).toStrictEqual({
+        buildId: "test",
+        pid: process.pid,
+      });
+
       yield* Fiber.join(fiber);
 
-      expect(
-        Result.isFailure(yield* Effect.result(Daemon.status(address)))
-      ).toBeTruthy();
+      const failure = yield* Effect.flip(Daemon.status(address));
+
+      expect(failure._tag).toBe("NotRunning");
     }).pipe(Effect.provide(BunServices.layer))
   );
 

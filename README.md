@@ -21,7 +21,7 @@ bun run daemon-control  # deploys and runs the program's daemons on this machine
 ### Layout
 
 - There is no build step for development. Bun runs TypeScript directly, so a program's `bin` points at `src/main.ts` and packages import each other's source. Only a local deploy bundles a program, into the directory of the instance it is deployed to.
-- Workspaces are `apps/*`, the programs, and `packages/*`, what they are made of. `scripts/` is not a workspace: it is the root's, and runs the project rather than being part of it.
+- Workspaces are `apps/*`, the programs, and `packages/*`, what they are made of. `scripts/` is not a workspace: it is the root's, and runs the project rather than being part of it. What it shares with the programs it imports from their packages, which are then dependencies of the root.
 - Each package has its own `tsconfig.json` with an `include`, extending `tsconfig.base.json`. There are no project references: they need `composite` and declaration output, which conflict with `noEmit` and `allowImportingTsExtensions`. The root `tsconfig.json` covers the root config files and `scripts/`.
 - `noErrorTruncation` is on because Effect's types are long, and TypeScript otherwise cuts them short in error messages, often where the mismatch is.
 - `prepare` runs `lefthook install` only inside a git checkout, so `bun install` also works in a Docker build or an unpacked tarball.
@@ -36,7 +36,7 @@ bun run daemon-control  # deploys and runs the program's daemons on this machine
 
 ### Tests
 
-- The root `vitest.config.ts` runs every `apps/*`, `packages/*` and `scripts/*` as a project of one Vitest run, so one worker pool serves every package. Each package's `test` script runs Vitest with the root config, filtered to the package's own directory (`"$PWD/"`), so `bun run test` works from inside a package and the script is the same in every package. Vitest started in a package without `--config` would skip the root config.
+- The root `vitest.config.ts` runs every `apps/*`, `packages/*` and `scripts/*` as a project of one Vitest run, so one worker pool serves every package. The `test` script of each package that has tests runs Vitest with the root config, filtered to the package's own directory (`"$PWD/"`), so `bun run test` works from inside a package and the script is the same in every package. Vitest started in a package without `--config` would skip the root config.
 - Tests run under Bun (`bun --bun vitest`), so code that uses Bun APIs runs as it does in production. `bun test` is Bun's own runner and ignores the Vitest config.
 - `vitest.setup.ts` calls `addEqualityTesters()` from `@effect/vitest`, so `toEqual` and `toStrictEqual` compare `Option`, `Exit`, `Data` and Schema classes by Effect's `Equal`. It is a root devDependency because the root setup file imports it.
 - Timeouts are Vitest's defaults. landmines' `no-flake-masking` rejects raising them; a slow test waits on the event it depends on instead.
@@ -97,18 +97,21 @@ The demo is a set of counters kept by a daemon. It is laid out as AGENTS.md's Mo
 
 ```
 apps/
-  demo/              the program: `serve` is the daemon, `status`, `stop` and `counter` ask it
+  demo/              the program, put together from the packages: `serve` is the daemon,
+                     `status`, `stop` and `counter` ask it
 packages/
   counter/           what can be asked (`Counter.Rpcs`, an RPC group), what does it (`CounterHandlers`),
                      and the commands that ask it (`CounterCli`)
+  daemon/            the daemon (`DaemonServer`), what asks one (`Daemon`), and the flags and
+                     commands of a program that has one (`DaemonCli`)
 scripts/
-  daemon-control/    deploys the program to the instances in `config.ts`, and runs them
+  daemon-control/    deploys the program to the instances in `daemon-control.config.ts`, and runs them
 ```
 
 - **One gateway.** Only the daemon touches the counters, so additions from any number of clients lose none.
-- **A package brings its own commands.** `counter` defines its RPC group, its handlers and its CLI. The program serves the group and includes the CLI, giving it a connection to the daemon.
+- **A package brings its own commands.** `counter` defines its RPC group, its handlers and its CLI. The program serves the group and includes the CLI, giving it a connection to the daemon. `daemon` brings `status` and `stop` the same way.
 - **The port is the lock.** A daemon listens at `--hostname` and `--port`, and `serve` keeps its data in `--data-dir`. A second daemon on the same port fails as it starts. Run from source, the data is in `.data`, and the port is derived from the working directory, so each checkout's commands ask its own daemon.
-- **The build says what it is.** The deploy works out a version from the time and the commit, and `bun build --env 'BUILD_*'` writes it into the bundle. Run from source, the version is `dev`.
-- **Local deployment.** `bun run daemon-control deploy live` runs `apps/demo`'s `build` script, which runs the checks and bundles the program. It stops the daemon there with the build it replaces, copies the new bundle into `.daemon-control/live/`, starts it in the background and waits until the process it started answers, or ends. `.daemon-control/live/start.json` records the settings and process it was started with, so `stop` and `status` reach that daemon even after `config.ts` changes. What it prints goes to `.daemon-control/live/output.log`. The scripts mirror the program's commands, flags and `status` line in `Program.ts`, and import none of its code. `Instance.test.ts` runs the program from source through them, so it fails when the mirror is out of date.
+- **The build says what it is.** The deploy works out a build id from the time and the commit, and `bun build --env 'BUILD_*'` writes it into the bundle, which `status` and `--version` then report. Run from source, the build id is `dev`.
+- **Local deployment.** `bun run daemon-control deploy live` runs `apps/demo`'s `build` script, which runs the checks and bundles the program. It stops the daemon there, copies the new bundle into `.daemon-control/live/`, starts it in the background and waits until the process it started answers, or ends. `.daemon-control/live/start.json` records the process it was started as and where it listens, so `stop` and `status` reach that daemon even after `daemon-control.config.ts` changes. What it prints goes to `.daemon-control/live/output.log`, and its data is in `.daemon-control/live/data`. The scripts ask and stop a daemon through the `daemon` package, as the program does. They import none of the program's own code: `Program.ts` mirrors its build script and its `serve` command. `Instance.test.ts` runs the program from source through them, so it fails when the mirror is out of date.
 
 To start a project from it, follow the instructions at the top of `AGENTS.md`.

@@ -51,7 +51,7 @@ export const attached = Effect.fn("attached")(function* (
 
   if ((yield* child.exitCode) !== ChildProcessSpawner.ExitCode(0)) {
     return yield* new ProcessFailure({
-      message: `${Array.join(command, " ")} failed.`,
+      message: `command failed: ${Array.join(command, " ")}`,
     });
   }
 }, Effect.scoped);

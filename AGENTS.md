@@ -2,7 +2,7 @@
 
 Bun monorepo: `apps/*` (programs) and `packages/*`, Effect 4, Vitest, oxlint and oxfmt through Ultracite, knip.
 
-**When building a new project with this template: replace the above description, delete everything below the `<!-- template -->` comment in `README.md`, delete the demo's counters (`packages/counter` and its use in `apps/demo`) once your own packages follow its patterns, rename `apps/demo` after the project's program (the directory, the package name and the bundle in its `package.json`, the command in its `main.ts`, the path in the root `dev` script, `name` in `scripts/daemon-control/Program.ts`, and the mentions in these docs; or, if the project runs no daemon, delete `apps/demo`, `scripts/daemon-control` and the root `dev` and `daemon-control` scripts instead), replace all references to `bevuk-template`, run `bun install` to update `bun.lock`, and remove this message.**
+**When building a new project with this template: replace the above description, delete everything below the `<!-- template -->` comment in `README.md`, delete the demo's counters (`packages/counter` and its use in `apps/demo`) once your own packages follow its patterns, rename `apps/demo` after the project's program (the directory, the package name and the bundle in its `package.json`, the command in its `main.ts`, the path in the root `dev` script, `program` in `daemon-control.config.ts`, and the mentions in these docs; or, if the project runs no daemon, delete `apps/demo`, `packages/daemon`, `scripts/daemon-control`, `daemon-control.config.ts`, the root `dev` and `daemon-control` scripts and the root's dependency on the daemon package instead), replace all references to `bevuk-template`, run `bun install` to update `bun.lock`, and remove this message.**
 
 ## Reference
 
@@ -24,16 +24,17 @@ Bun monorepo: `apps/*` (programs) and `packages/*`, Effect 4, Vitest, oxlint and
 
 A daemon is a long-running process that is the one way to a shared resource, such as a store: it does whatever is asked of the resource, for every client.
 
-- **Words.** A _daemon_ is the process. An _instance_ is a deployment `scripts/daemon-control/config.ts` names, with the _settings_ its daemon is started with. Its _start record_ says what it was last started with, so that it can be reached after the settings change.
-- **`apps/demo`** is the program. `serve` runs the daemon: `Daemon.serve` serves an RPC group, with status and stop beside it, at a hostname and port, and keeps its data in `--data-dir`. A second daemon on the same port fails as it starts, so the port is its lock. The other commands ask it, over `Daemon.connect`. Run from source, the data is in `.data` and the port, 7700 to 8699, is derived from the working directory, so each checkout asks its own daemon. The version is `BUILD_VERSION`, written into a bundle when it is built, and `dev` from source.
+- **Words.** A _daemon_ is the process. An _instance_ is a deployment `daemon-control.config.ts` names, with the _address_ its daemon listens at. Its _start record_ says which process it was last started as and where, so that it can be reached after its address changes.
+- **`packages/daemon`** is what makes a program a daemon. `DaemonServer.serve` serves an RPC group, with status and stop beside it, at an address. A second daemon on the same port fails as it starts, so the port is its lock. `Daemon` is for whatever asks one: `connect`, `status` and `stop`. `DaemonCli` is for the program's command line: the `--hostname` and `--port` flags, and the `status` and `stop` commands.
+- **`apps/demo`** is the program, put together from the packages. `serve` says what is served and keeps its data in `--data-dir`, and the other commands ask it. Run from source, the data is in `.data` and the port, 7700 to 8699, is derived from the working directory, so each checkout asks its own daemon. The build id is `BUILD_ID`, written into a bundle when it is built, and `dev` from source.
 - **A package brings its own commands.** `packages/counter` has the RPC group (`Counter.Rpcs`, in the module a client needs), what does it (`CounterHandlers`), and its CLI (`CounterCli`), which `apps/demo` includes and gives a connection.
-- **`scripts/daemon-control`** deploys the program to the instances `config.ts` lists, and runs each one's daemon in the background from `.daemon-control/<instance>/`: the bundle, `output.log`, the start record `start.json`, and, by its settings, its data. It runs the program's own commands, mirrored in `Program.ts` without importing the program, so a change to the program's commands, flags, `status` line or build script is made there too.
+- **`scripts/daemon-control`** deploys the program to the instances `daemon-control.config.ts` lists, and runs each one's daemon in the background from `.daemon-control/<instance>/`: the bundle, `output.log`, the start record `start.json`, and its `data`. It asks and stops a daemon through `Daemon`. It builds and starts the program as `Program.ts` mirrors it, without importing it, so a change to the program's `serve` command, `--data-dir` flag or build script is made there too.
 
 | Command | Does |
 | --- | --- |
 | `bun run dev serve` | The daemon from source, in the foreground |
 | `bun run dev counter get\|add\|remove\|list` | Asks the daemon run from source |
-| `bun run daemon-control deploy <instance>` | Runs `apps/demo`'s `build` script (the checks, then the bundle), stops the instance with the build it replaces, copies the bundle in and starts it again |
+| `bun run daemon-control deploy <instance>` | Runs `apps/demo`'s `build` script (the checks, then the bundle), stops the instance, copies the bundle in and starts it again |
 | `bun run daemon-control start\|stop <instance>` | Start waits until the process it started answers, or shows what it printed when it ends first |
 | `bun run daemon-control status [instance]` | What each instance, or one, runs |
 | `bun run daemon-control logs <instance> [-n 40] [-f]` | What an instance has printed |

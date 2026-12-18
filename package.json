@@ -24,6 +24,7 @@
     "prepare": "effect-tsgo patch --oxlint && if git rev-parse --git-dir >/dev/null 2>&1; then lefthook install; fi"
   },
   "dependencies": {
+    "@bevuk-template/daemon": "workspace:*",
     "@effect/platform-bun": "catalog:",
     "effect": "catalog:"
   },

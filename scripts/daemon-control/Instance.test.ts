@@ -1,6 +1,6 @@
 import { BunServices } from "@effect/platform-bun";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Path, Random } from "effect";
+import { Effect, FileSystem, Option, Path, Random } from "effect";
 
 import * as Instance from "./Instance.ts";
 import * as Program from "./Program.ts";
@@ -26,10 +26,7 @@ const deployed = Effect.fn("deployed")(function* (
   const files = yield* FileSystem.FileSystem;
   const directory = yield* files.makeTempDirectoryScoped();
 
-  const instance = {
-    directory,
-    settings: { dataDir: `${directory}/data`, hostname: "127.0.0.1", port },
-  };
+  const instance = { address: { hostname: "127.0.0.1", port }, directory };
 
   yield* files.writeFileString(`${directory}/${Program.bundleName}`, bundle);
   yield* Effect.addFinalizer(() => Effect.ignore(Instance.stop(instance)));
@@ -41,24 +38,40 @@ describe("Instance.start", () => {
   it.live("starts a daemon once, which runs until stopped", () =>
     Effect.gen(function* () {
       const instance = yield* deployed(yield* fromSource, yield* randomPort);
-      const { pid, version } = yield* Instance.start(instance);
+      const { buildId, pid } = yield* Instance.start(instance);
 
-      expect(yield* Instance.status(instance)).toStrictEqual({
-        isRecorded: true,
-        pid,
-        version,
-      });
+      expect(yield* Instance.status(instance)).toStrictEqual({ buildId, pid });
       expect(yield* Instance.start(instance)).toStrictEqual({
+        buildId,
         pid,
-        version,
         wasRunning: true,
       });
 
-      yield* Instance.stop(instance);
+      expect(yield* Instance.stop(instance)).toStrictEqual(
+        Option.some({ buildId, pid })
+      );
+      expect(yield* Instance.stop(instance)).toStrictEqual(Option.none());
 
       const failure = yield* Effect.flip(Instance.status(instance));
 
-      expect(failure._tag).toBe("ProcessFailure");
+      expect(failure._tag).toBe("NotRunning");
+    }).pipe(Effect.scoped, Effect.provide(BunServices.layer))
+  );
+
+  it.live("fails when nothing has been deployed", () =>
+    Effect.gen(function* () {
+      const files = yield* FileSystem.FileSystem;
+
+      const instance = {
+        address: { hostname: "127.0.0.1", port: yield* randomPort },
+        directory: yield* files.makeTempDirectoryScoped(),
+      };
+
+      const failure = yield* Effect.flip(Instance.start(instance));
+
+      expect(failure.message).toBe(
+        "nothing has been deployed yet; run deploy first"
+      );
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer))
   );
 
@@ -72,37 +85,21 @@ describe("Instance.start", () => {
       const failure = yield* Effect.flip(Instance.start(instance));
 
       expect(failure.message).toBe(
-        "ended before it answered. It printed:\nno such luck"
+        "exited before it was ready. Its output:\nno such luck"
       );
-    }).pipe(Effect.scoped, Effect.provide(BunServices.layer))
-  );
-
-  it.live("fails when another instance's daemon answers in its place", () =>
-    Effect.gen(function* () {
-      const bundle = yield* fromSource;
-      const port = yield* randomPort;
-      const other = yield* Instance.start(yield* deployed(bundle, port));
-      const instance = yield* deployed(bundle, port);
-      const failure = yield* Effect.flip(Instance.start(instance));
-
-      expect(failure._tag).toBe("StartFailure");
-      expect(yield* Instance.status(instance)).toMatchObject({
-        isRecorded: false,
-        pid: other.pid,
-      });
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer))
   );
 });
 
 describe("Instance.stop", () => {
-  it.live("reaches the daemon after the settings change", () =>
+  it.live("reaches the daemon after its address changes", () =>
     Effect.gen(function* () {
       const started = yield* deployed(yield* fromSource, yield* randomPort);
       const { pid } = yield* Instance.start(started);
 
       const changed = {
         ...started,
-        settings: { ...started.settings, port: started.settings.port + 1 },
+        address: { ...started.address, port: started.address.port + 1 },
       };
 
       expect(yield* Instance.status(changed)).toMatchObject({ pid });
@@ -111,7 +108,7 @@ describe("Instance.stop", () => {
 
       const failure = yield* Effect.flip(Instance.status(started));
 
-      expect(failure._tag).toBe("ProcessFailure");
+      expect(failure._tag).toBe("NotRunning");
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer))
   );
 });

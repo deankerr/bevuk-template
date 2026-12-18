@@ -1,16 +1,19 @@
 import { Effect, FileSystem, Schema } from "effect";
 
-import * as Program from "../Program.ts";
+// The process an instance was last started as, and where it listens, kept in
+// the instance's directory while it may run, so that asking and stopping it
+// reach that daemon wherever the instance is now to listen.
 
-// What an instance was last started with, kept in its directory while it may
-// run, so that asking and stopping it reach that daemon whatever its settings
-// now are.
+const fileName = "start.json";
 
 const StartRecord = Schema.fromJsonString(
-  Schema.Struct({ pid: Schema.Int, settings: Program.Settings })
+  Schema.Struct({
+    address: Schema.Struct({ hostname: Schema.String, port: Schema.Int }),
+    pid: Schema.Int,
+  })
 );
 
-const pathIn = (directory: string) => `${directory}/start.json`;
+const pathIn = (directory: string) => `${directory}/${fileName}`;
 
 export const read = Effect.fn("StartRecord.read")(function* (
   directory: string

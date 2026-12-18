@@ -3,16 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun run --cwd ../.. check && bun run --cwd ../.. knip && bun run --cwd ../.. test && bun build src/main.ts --target bun --outfile dist/demo.js --env 'BUILD_*'",
-    "test": "bun --bun vitest run --config ../../vitest.config.ts \"$PWD/\""
+    "build": "bun run --cwd ../.. check && bun run --cwd ../.. knip && bun run --cwd ../.. test && bun build src/main.ts --target bun --outfile dist/demo.js --env 'BUILD_*'"
   },
   "dependencies": {
     "@bevuk-template/counter": "workspace:*",
+    "@bevuk-template/daemon": "workspace:*",
     "@effect/platform-bun": "catalog:",
     "effect": "catalog:"
-  },
-  "devDependencies": {
-    "@effect/vitest": "catalog:",
-    "vitest": "catalog:"
   }
 }

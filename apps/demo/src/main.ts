@@ -2,135 +2,98 @@
 import * as Counter from "@bevuk-template/counter/Counter";
 import * as CounterCli from "@bevuk-template/counter/CounterCli";
 import * as CounterHandlers from "@bevuk-template/counter/CounterHandlers";
+import * as Daemon from "@bevuk-template/daemon/Daemon";
+import * as DaemonCli from "@bevuk-template/daemon/DaemonCli";
+import * as DaemonServer from "@bevuk-template/daemon/DaemonServer";
 import { BunRuntime, BunServices } from "@effect/platform-bun";
-import { Console, Effect, Hash, Layer, Option, Path, Predicate } from "effect";
+import { Console, Effect, Layer, Predicate } from "effect";
 import { Command, Flag } from "effect/cli";
 import { KeyValueStore } from "effect/persistence";
 
-import * as Daemon from "./Daemon.ts";
-
-// The daemon, and the commands that ask it, at `--hostname` and `--port`.
-// By default the port is derived from the working directory, so that a
-// daemon run from source in one checkout, keeping its data in `.data`, is
-// not asked by another's commands. `scripts/daemon-control/Program.ts`
-// mirrors the commands and flags, for deployed instances.
+// The program, put together from its packages: what `serve` serves and
+// where that keeps its data, and the commands that ask it.
+// `scripts/daemon-control/Program.ts` mirrors how it is built and served,
+// for deployed instances.
 
 // `bun build --env 'BUILD_*'` writes the value into the bundle.
 // oxlint-disable-next-line effecttsgo/process-env -- Bun replaces only this exact expression.
-const version = process.env.BUILD_VERSION ?? "dev";
+const buildId = process.env.BUILD_ID ?? "dev";
+
+const defaultDataDir = ".data";
 
 const demo = Command.make("demo").pipe(
-  Command.withDescription("Counters, kept by a daemon"),
-  Command.withSharedFlags({
-    hostname: Flag.String("hostname").pipe(
-      Flag.withDescription("Where the daemon listens"),
-      Flag.withDefault("127.0.0.1")
-    ),
-    port: Flag.Int("port").pipe(
-      Flag.withDescription(
-        "The port the daemon listens on, which it holds. By default one from 7700 to 8699, derived from the working directory"
-      ),
-      Flag.optional
-    ),
-  })
+  Command.withDescription("Named counters, kept by a background daemon"),
+  Command.withSharedFlags(DaemonCli.addressFlags)
 );
 
-// Where the daemon listens, by the flags or else the defaults.
-const daemonAddress = Effect.gen(function* () {
-  const { hostname, port } = yield* demo;
-  const paths = yield* Path.Path;
-
-  return {
-    hostname,
-    port: Option.getOrElse(
-      port,
-      () => 7700 + (Math.abs(Hash.string(paths.resolve("."))) % 1000)
-    ),
-  };
+// Where the daemon is, by the flags.
+const address = Effect.gen(function* () {
+  return yield* DaemonCli.address(yield* demo);
 });
 
 const serve = Command.make(
   "serve",
   {
     dataDir: Flag.String("data-dir").pipe(
-      Flag.withDescription("The directory the daemon keeps its data in"),
-      Flag.withDefault(".data")
+      Flag.withDescription(
+        `Directory where the daemon stores its data (default: ${defaultDataDir})`
+      ),
+      Flag.withDefault(defaultDataDir)
     ),
   },
   ({ dataDir }) =>
     Effect.gen(function* () {
-      yield* Daemon.serve({
-        address: yield* daemonAddress,
+      yield* DaemonServer.serve({
+        address: yield* address,
+        buildId,
         group: Counter.Rpcs,
         handlers: CounterHandlers.layer.pipe(
           Layer.provide(KeyValueStore.layerFileSystem(`${dataDir}/counter`))
         ),
-        version,
       });
-    }).pipe(Effect.provide(Daemon.logger))
-).pipe(Command.withDescription("Runs the daemon until it is stopped"));
-
-const status = Command.make("status", {}, () =>
-  Effect.gen(function* () {
-    const daemonStatus = yield* Daemon.status(yield* daemonAddress);
-
-    yield* Console.log(
-      `version=${daemonStatus.version} pid=${daemonStatus.pid}`
-    );
-  })
-).pipe(Command.withDescription("Says what the daemon is running"));
-
-const stop = Command.make("stop", {}, () =>
-  Effect.gen(function* () {
-    const address = yield* daemonAddress;
-
-    yield* Daemon.stop(address).pipe(
-      Effect.andThen(
-        Console.log(`stopped the daemon at ${Daemon.formatAddress(address)}`)
-      ),
-      // Only a connection that does not open means nothing is there: a
-      // process that answers in some other way is still in the way.
-      Effect.catchReason("RpcClientError", "SocketOpenError", () =>
-        Console.log(`no daemon was running at ${Daemon.formatAddress(address)}`)
-      )
-    );
-  })
-).pipe(
-  Command.withDescription(
-    "Stops the daemon, and waits until its port is free. Nothing to stop is no error"
-  )
-);
+    }).pipe(Effect.provide(DaemonServer.logger))
+).pipe(Command.withDescription("Run the daemon in the foreground"));
 
 const counter = CounterCli.command.pipe(
   Command.provide(
     Layer.unwrap(
-      Effect.map(daemonAddress, (address) =>
-        Counter.Client.layer.pipe(Layer.provide(Daemon.connect(address)))
+      Effect.map(address, (at) =>
+        Counter.Client.layer.pipe(Layer.provide(Daemon.connect(at)))
       )
     )
   )
 );
 
-// A socket that does not open says why only in the innermost error, such as
-// `connect ECONNREFUSED 127.0.0.1:7700`, which is all that is printed.
+// A socket that fails says why only in the innermost error, such as
+// `connect ECONNREFUSED 127.0.0.1:7700`.
 const innermost = (error: Error): Error =>
   Predicate.isError(error.cause) ? innermost(error.cause) : error;
 
-// Prints the error, and has the program end with code 1.
-const reportFailure = (error: Error) =>
-  Console.error(innermost(error).message).pipe(
+// Prints the message, and has the program end with code 1.
+const reportFailure = (message: string) =>
+  Console.error(message).pipe(
     Effect.andThen(Effect.sync(() => (process.exitCode = 1)))
   );
 
 BunRuntime.runMain(
   demo.pipe(
-    Command.withSubcommands([serve, status, stop, counter]),
-    Command.run({ version }),
+    Command.withSubcommands([serve, ...DaemonCli.commands(address), counter]),
+    Command.run({ version: buildId }),
     Effect.catchTags({
-      RpcClientError: (error) => reportFailure(error.reason),
-      SocketServerError: reportFailure,
-      StillRunning: reportFailure,
-      StoreFailure: reportFailure,
+      NotRunning: (error) => reportFailure(error.message),
+      RpcClientError: (error) =>
+        reportFailure(
+          `Could not reach the daemon: ${innermost(error.reason).message}`
+        ),
+      SocketServerError: (error) =>
+        reportFailure(
+          `Could not start the daemon: ${innermost(error).message}`
+        ),
+      StillRunning: (error) => reportFailure(error.message),
+      StoreFailure: (error) =>
+        reportFailure(
+          `The daemon could not read or write its data: ${error.message}`
+        ),
     }),
     Effect.provide(BunServices.layer)
   )
