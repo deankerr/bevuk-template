@@ -1,4 +1,4 @@
-import * as Daemon from "@bevuk-template/daemon/Daemon";
+import * as Daemon from "@template/daemon/Daemon";
 import { Effect, FileSystem, Schema } from "effect";
 
 // The process an instance was last started as, and where it listens, kept in

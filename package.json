@@ -1,5 +1,5 @@
 {
-  "name": "bevuk-template",
+  "name": "template",
   "private": true,
   "workspaces": {
     "packages": [
@@ -24,8 +24,8 @@
     "prepare": "effect-tsgo patch --oxlint && if git rev-parse --git-dir >/dev/null 2>&1; then lefthook install; fi"
   },
   "dependencies": {
-    "@bevuk-template/daemon": "workspace:*",
     "@effect/platform-bun": "catalog:",
+    "@template/daemon": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

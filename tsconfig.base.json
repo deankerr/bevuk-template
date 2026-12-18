@@ -7,6 +7,8 @@
     "moduleDetection": "force",
     "types": ["bun"],
 
+    // No project references: they need `composite` and declaration output,
+    // which `noEmit` and `allowImportingTsExtensions` rule out.
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
@@ -20,8 +22,11 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
+    // Effect's types are long, and are otherwise cut short in an error, often
+    // where the mismatch is.
     "noErrorTruncation": true,
 
+    // The language service, for editors. oxlint reports its diagnostics.
     "plugins": [{ "name": "@effect/language-service", "diagnostics": false }]
   }
 }

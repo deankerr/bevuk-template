@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
-import * as Daemon from "@bevuk-template/daemon/Daemon";
 import { BunRuntime, BunServices } from "@effect/platform-bun";
+import * as Daemon from "@template/daemon/Daemon";
 import { Array, Console, Effect, Option, Record, Struct } from "effect";
 import { Argument, CliError, Command, Flag } from "effect/cli";
 

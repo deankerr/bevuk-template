@@ -1,4 +1,4 @@
-import * as Daemon from "@bevuk-template/daemon/Daemon";
+import * as Daemon from "@template/daemon/Daemon";
 import { Schema } from "effect";
 
 // The program that is deployed: `apps/<program>`, bundled into

@@ -1,4 +1,4 @@
-import * as Daemon from "@bevuk-template/daemon/Daemon";
+import * as Daemon from "@template/daemon/Daemon";
 import { Effect, FileSystem, Option, Schedule, Schema, String } from "effect";
 
 import * as StartRecord from "./Instance/StartRecord.ts";

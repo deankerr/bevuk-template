@@ -1,11 +1,11 @@
 #!/usr/bin/env bun
-import * as Counter from "@bevuk-template/counter/Counter";
-import * as CounterCli from "@bevuk-template/counter/CounterCli";
-import * as CounterHandlers from "@bevuk-template/counter/CounterHandlers";
-import * as Daemon from "@bevuk-template/daemon/Daemon";
-import * as DaemonCli from "@bevuk-template/daemon/DaemonCli";
-import * as DaemonServer from "@bevuk-template/daemon/DaemonServer";
 import { BunRuntime, BunServices } from "@effect/platform-bun";
+import * as Counter from "@template/counter/Counter";
+import * as CounterCli from "@template/counter/CounterCli";
+import * as CounterHandlers from "@template/counter/CounterHandlers";
+import * as Daemon from "@template/daemon/Daemon";
+import * as DaemonCli from "@template/daemon/DaemonCli";
+import * as DaemonServer from "@template/daemon/DaemonServer";
 import { Console, Effect, Layer, Predicate } from "effect";
 import { Command, Flag } from "effect/cli";
 import { KeyValueStore } from "effect/persistence";

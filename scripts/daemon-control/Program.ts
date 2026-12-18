@@ -1,5 +1,5 @@
-import type * as Daemon from "@bevuk-template/daemon/Daemon";
-import * as DaemonCli from "@bevuk-template/daemon/DaemonCli";
+import type * as Daemon from "@template/daemon/Daemon";
+import * as DaemonCli from "@template/daemon/DaemonCli";
 import { Console, Effect, String } from "effect";
 
 import { program } from "../../daemon-control.config.ts";

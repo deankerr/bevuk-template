@@ -1,5 +1,5 @@
 {
-  "name": "@bevuk-template/counter",
+  "name": "@template/counter",
   "private": true,
   "type": "module",
   "exports": {

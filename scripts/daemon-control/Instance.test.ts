@@ -1,6 +1,6 @@
-import * as Daemon from "@bevuk-template/daemon/Daemon";
 import { BunServices } from "@effect/platform-bun";
 import { describe, expect, it } from "@effect/vitest";
+import * as Daemon from "@template/daemon/Daemon";
 import { Effect, FileSystem, Option, Path, Random, Schema } from "effect";
 
 import * as Instance from "./Instance.ts";

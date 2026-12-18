@@ -39,7 +39,7 @@ const makeClient = RpcClient.make(Rpcs);
 export class Client extends Context.Service<
   Client,
   Effect.Success<typeof makeClient>
->()("@bevuk-template/counter/Counter/Client") {
+>()("@template/counter/Counter/Client") {
   // Over an RPC protocol, such as a connection to the daemon.
   static readonly layer = Layer.effect(Client, makeClient);
 }

@@ -1,5 +1,5 @@
 {
-  "name": "@bevuk-template/daemon",
+  "name": "@template/daemon",
   "private": true,
   "type": "module",
   "exports": {

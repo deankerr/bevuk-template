@@ -1,6 +1,7 @@
 pre-commit:
   jobs:
     - name: fix
+      # Never fails a commit: what it cannot fix, `check` reports on push.
       run: bun run fix {staged_files} || true
       glob:
         - "*.{js,jsx,ts,tsx,json,jsonc,css,html,md,mdx,yaml,yml}"
