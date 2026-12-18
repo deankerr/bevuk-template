@@ -16,18 +16,21 @@ const client = Layer.effect(
   Layer.provideMerge(KeyValueStore.layerMemory)
 );
 
+const a = Counter.Name.make("a");
+const b = Counter.Name.make("b");
+
 describe("CounterHandlers.layer", () => {
   it.effect("counts from 0, and from 0 again once removed", () =>
     Effect.gen(function* () {
       const counters = yield* Counter.Client;
 
-      expect(yield* counters.Get({ name: "a" })).toBe(0);
-      expect(yield* counters.Add({ amount: 1, name: "a" })).toBe(1);
-      expect(yield* counters.Add({ amount: 5, name: "a" })).toBe(6);
+      expect(yield* counters.Get({ name: a })).toBe(0);
+      expect(yield* counters.Add({ amount: 1, name: a })).toBe(1);
+      expect(yield* counters.Add({ amount: 5, name: a })).toBe(6);
 
-      yield* counters.Remove({ name: "a" });
+      yield* counters.Remove({ name: a });
 
-      expect(yield* counters.Get({ name: "a" })).toBe(0);
+      expect(yield* counters.Get({ name: a })).toBe(0);
     }).pipe(Effect.provide(client))
   );
 
@@ -35,8 +38,8 @@ describe("CounterHandlers.layer", () => {
     Effect.gen(function* () {
       const counters = yield* Counter.Client;
 
-      yield* counters.Add({ amount: 2, name: "b" });
-      yield* counters.Add({ amount: 1, name: "a" });
+      yield* counters.Add({ amount: 2, name: b });
+      yield* counters.Add({ amount: 1, name: a });
 
       expect(yield* counters.List()).toStrictEqual([
         { count: 1, name: "a" },
@@ -50,11 +53,11 @@ describe("CounterHandlers.layer", () => {
       const counters = yield* Counter.Client;
 
       yield* Effect.all(
-        Array.replicate(counters.Add({ amount: 1, name: "a" }), 50),
+        Array.replicate(counters.Add({ amount: 1, name: a }), 50),
         { concurrency: "unbounded" }
       );
 
-      expect(yield* counters.Get({ name: "a" })).toBe(50);
+      expect(yield* counters.Get({ name: a })).toBe(50);
     }).pipe(Effect.provide(client))
   );
 
@@ -65,7 +68,7 @@ describe("CounterHandlers.layer", () => {
 
       yield* store.set("a", "not a count");
 
-      const failure = yield* Effect.flip(counters.Get({ name: "a" }));
+      const failure = yield* Effect.flip(counters.Get({ name: a }));
 
       expect(failure).toBeInstanceOf(Counter.StoreFailure);
     }).pipe(Effect.provide(client))

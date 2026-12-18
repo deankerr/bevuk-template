@@ -24,7 +24,7 @@ export const layer = Counter.Rpcs.toLayer(
     // is about to replace, and no read meets a count half written.
     const access = yield* Semaphore.make(1);
 
-    const countOf = (name: string) =>
+    const countOf = (name: typeof Counter.Name.Type) =>
       Effect.map(
         counts.get(name),
         Option.getOrElse(() => 0)
@@ -48,7 +48,14 @@ export const layer = Counter.Rpcs.toLayer(
 
       List: () =>
         Effect.gen(function* () {
-          const names = Array.sort(yield* store.keys, String.Order);
+          // A key is a name, since only `Add` writes one.
+          const names = Array.sort(
+            yield* Effect.flatMap(
+              store.keys,
+              Schema.decodeEffect(Schema.Array(Counter.Name))
+            ),
+            String.Order
+          );
 
           return yield* Effect.forEach(names, (name) =>
             Effect.map(countOf(name), (count) => ({ count, name }))

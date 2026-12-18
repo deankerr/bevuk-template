@@ -10,7 +10,7 @@ const Echo = RpcGroup.make(
   Rpc.make("Echo", { payload: { text: Schema.String }, success: Schema.String })
 );
 
-const serveEcho = (address: Daemon.Address) =>
+const serveEcho = (address: typeof Daemon.Address.Type) =>
   DaemonServer.serve({
     address,
     group: Echo,
@@ -20,15 +20,12 @@ const serveEcho = (address: Daemon.Address) =>
 
 // A port of its own for each test, below the ports systems give outgoing
 // connections (from 32768 on Linux, 49152 on macOS), which could hold it.
-const randomAddress = Effect.map(
+const randomAddress = Effect.flatMap(
   Random.nextIntBetween(20_000, 30_000),
-  (port) => ({
-    hostname: "127.0.0.1",
-    port,
-  })
+  (port) => Schema.decodeEffect(Daemon.Address)({ hostname: "127.0.0.1", port })
 );
 
-const statusOnceListening = (address: Daemon.Address) =>
+const statusOnceListening = (address: typeof Daemon.Address.Type) =>
   Daemon.status(address).pipe(
     Effect.retry({ schedule: Schedule.spaced("10 millis"), times: 100 })
   );

@@ -18,7 +18,7 @@ export const logger = Logger.layer([
 ]);
 
 export interface Options<Rpcs extends Rpc.Any, E, R> {
-  readonly address: Daemon.Address;
+  readonly address: typeof Daemon.Address.Type;
   // Which build of the program it runs, as `Daemon.status` reports it.
   readonly buildId: string;
   // What the daemon is for: its actions, and what does each.

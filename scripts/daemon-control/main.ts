@@ -73,6 +73,7 @@ const status = Command.make(
         Instance.status(instanceNamed(name)).pipe(
           Effect.map((status) => `running ${Daemon.formatStatus(status)}`),
           Effect.catchTags({
+            NoAnswer: (error) => Effect.succeed(error.message),
             NotRunning: () => Effect.succeed("not running"),
             RpcClientError: (error) => Effect.succeed(error.message),
           }),
@@ -90,6 +91,7 @@ const start = Command.make("start", { instance }, ({ instance: name }) =>
   Instance.start(instanceNamed(name)).pipe(
     Effect.flatMap((started) => sayStarted(name, started)),
     Effect.catchTags({
+      NoAnswer: failAs(name),
       RpcClientError: failAs(name),
       StartFailure: failAs(name),
     })
@@ -100,6 +102,7 @@ const stop = Command.make("stop", { instance }, ({ instance: name }) =>
   Instance.stop(instanceNamed(name)).pipe(
     Effect.flatMap((stopped) => sayStopped(name, stopped)),
     Effect.catchTags({
+      NoAnswer: failAs(name),
       RpcClientError: failAs(name),
       StillRunning: failAs(name),
     })
@@ -134,6 +137,7 @@ const deploy = Command.make("deploy", { instance }, ({ instance: name }) =>
     Effect.tap(({ stopped }) => sayStopped(name, stopped)),
     Effect.flatMap(({ started }) => sayStarted(name, started)),
     Effect.catchTags({
+      NoAnswer: failAs(name),
       ProcessFailure: failAs(name),
       RpcClientError: failAs(name),
       StartFailure: failAs(name),

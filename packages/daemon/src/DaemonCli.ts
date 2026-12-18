@@ -26,6 +26,7 @@ export const addressFlags = {
     Flag.withDescription(
       "Port the daemon listens on (default: derived from the current directory)"
     ),
+    Flag.withSchema(Daemon.Port),
     Flag.optional
   ),
 };
@@ -35,33 +36,31 @@ export const addressFlags = {
 // asked by another's commands.
 export const address = Effect.fn("DaemonCli.address")(function* (flags: {
   readonly hostname: string;
-  readonly port: Option.Option<number>;
+  readonly port: Option.Option<typeof Daemon.Port.Type>;
 }) {
   const paths = yield* Path.Path;
 
   return {
     hostname: flags.hostname,
-    port: Option.getOrElse(
-      flags.port,
-      () =>
+    port: Option.getOrElse(flags.port, () =>
+      Daemon.Port.make(
         firstDerivedPort +
-        (Math.abs(Hash.string(paths.resolve("."))) % derivedPortCount)
+          (Math.abs(Hash.string(paths.resolve("."))) % derivedPortCount)
+      )
     ),
   };
 });
 
 // The flags that say the daemon is at the address, for whatever starts the
 // program.
-export const addressArguments = ({ hostname, port }: Daemon.Address) => [
-  "--hostname",
+export const addressArguments = ({
   hostname,
-  "--port",
-  `${port}`,
-];
+  port,
+}: typeof Daemon.Address.Type) => ["--hostname", hostname, "--port", `${port}`];
 
 // `status` and `stop`, which ask the daemon at the address.
 export const commands = <E, R>(
-  daemonAddress: Effect.Effect<Daemon.Address, E, R>
+  daemonAddress: Effect.Effect<typeof Daemon.Address.Type, E, R>
 ) =>
   [
     Command.make("status", {}, () =>

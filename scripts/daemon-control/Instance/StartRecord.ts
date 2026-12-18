@@ -1,3 +1,4 @@
+import * as Daemon from "@bevuk-template/daemon/Daemon";
 import { Effect, FileSystem, Schema } from "effect";
 
 // The process an instance was last started as, and where it listens, kept in
@@ -8,7 +9,7 @@ const fileName = "start.json";
 
 const StartRecord = Schema.fromJsonString(
   Schema.Struct({
-    address: Schema.Struct({ hostname: Schema.String, port: Schema.Int }),
+    address: Daemon.Address,
     pid: Schema.Int,
   })
 );

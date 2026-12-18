@@ -6,7 +6,7 @@ import { Rpc, RpcClient, RpcGroup } from "effect/rpc";
 // additions from any number of clients lose none. A client needs only this
 // module.
 
-export const Name = Schema.NonEmptyString;
+export const Name = Schema.NonEmptyString.pipe(Schema.brand("CounterName"));
 
 export const Counter = Schema.Struct({ count: Schema.Int, name: Name });
 

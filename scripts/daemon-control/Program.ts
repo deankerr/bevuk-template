@@ -44,7 +44,7 @@ export const build = Effect.fn("Program.build")(function* () {
 export const serve = (
   bundle: string,
   options: {
-    readonly address: Daemon.Address;
+    readonly address: typeof Daemon.Address.Type;
     readonly dataDir: string;
     readonly log: string;
   }

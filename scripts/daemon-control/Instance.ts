@@ -22,7 +22,7 @@ export interface Instance {
   // Where it keeps its build, its start record, its log and its data.
   readonly directory: string;
   // Where its daemon listens.
-  readonly address: Daemon.Address;
+  readonly address: typeof Daemon.Address.Type;
 }
 
 const bundleOf = ({ directory }: Instance) =>
@@ -101,6 +101,7 @@ const answerOf = (instance: Instance, pid: number) =>
       Option.liftPredicate(answered, () => answered.pid === pid)
     ),
     Effect.catchTags({
+      NoAnswer: () => Effect.succeedNone,
       NotRunning: () => Effect.succeedNone,
       RpcClientError: () => Effect.succeedNone,
     })

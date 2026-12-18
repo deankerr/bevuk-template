@@ -1,6 +1,7 @@
+import * as Daemon from "@bevuk-template/daemon/Daemon";
 import { BunServices } from "@effect/platform-bun";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Option, Path, Random } from "effect";
+import { Effect, FileSystem, Option, Path, Random, Schema } from "effect";
 
 import * as Instance from "./Instance.ts";
 import * as Program from "./Program.ts";
@@ -15,18 +16,21 @@ const fromSource = Effect.map(
 
 // Below the ports systems give outgoing connections, and apart from those
 // `Daemon.test.ts` uses, which may run at the same time.
-const randomPort = Random.nextIntBetween(10_000, 20_000);
+const randomAddress = Effect.flatMap(
+  Random.nextIntBetween(10_000, 20_000),
+  (port) => Schema.decodeEffect(Daemon.Address)({ hostname: "127.0.0.1", port })
+);
 
 // An instance in a directory of its own, with this bundle deployed to it. It
 // is stopped when the test ends, however it ends.
 const deployed = Effect.fn("deployed")(function* (
   bundle: string,
-  port: number
+  address: typeof Daemon.Address.Type
 ) {
   const files = yield* FileSystem.FileSystem;
   const directory = yield* files.makeTempDirectoryScoped();
 
-  const instance = { address: { hostname: "127.0.0.1", port }, directory };
+  const instance = { address, directory };
 
   yield* files.writeFileString(`${directory}/${Program.bundleName}`, bundle);
   yield* Effect.addFinalizer(() => Effect.ignore(Instance.stop(instance)));
@@ -37,7 +41,7 @@ const deployed = Effect.fn("deployed")(function* (
 describe("Instance.start", () => {
   it.live("starts a daemon once, which runs until stopped", () =>
     Effect.gen(function* () {
-      const instance = yield* deployed(yield* fromSource, yield* randomPort);
+      const instance = yield* deployed(yield* fromSource, yield* randomAddress);
       const { buildId, pid } = yield* Instance.start(instance);
 
       expect(yield* Instance.status(instance)).toStrictEqual({ buildId, pid });
@@ -63,7 +67,7 @@ describe("Instance.start", () => {
       const files = yield* FileSystem.FileSystem;
 
       const instance = {
-        address: { hostname: "127.0.0.1", port: yield* randomPort },
+        address: yield* randomAddress,
         directory: yield* files.makeTempDirectoryScoped(),
       };
 
@@ -79,7 +83,7 @@ describe("Instance.start", () => {
     Effect.gen(function* () {
       const instance = yield* deployed(
         `console.error("no such luck"); process.exit(1);`,
-        yield* randomPort
+        yield* randomAddress
       );
 
       const failure = yield* Effect.flip(Instance.start(instance));
@@ -94,12 +98,15 @@ describe("Instance.start", () => {
 describe("Instance.stop", () => {
   it.live("reaches the daemon after its address changes", () =>
     Effect.gen(function* () {
-      const started = yield* deployed(yield* fromSource, yield* randomPort);
+      const started = yield* deployed(yield* fromSource, yield* randomAddress);
       const { pid } = yield* Instance.start(started);
 
       const changed = {
         ...started,
-        address: { ...started.address, port: started.address.port + 1 },
+        address: {
+          ...started.address,
+          port: Daemon.Port.make(started.address.port + 1),
+        },
       };
 
       expect(yield* Instance.status(changed)).toMatchObject({ pid });

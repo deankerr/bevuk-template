@@ -80,6 +80,7 @@ BunRuntime.runMain(
     Command.withSubcommands([serve, ...DaemonCli.commands(address), counter]),
     Command.run({ version: buildId }),
     Effect.catchTags({
+      NoAnswer: (error) => reportFailure(error.message),
       NotRunning: (error) => reportFailure(error.message),
       RpcClientError: (error) =>
         reportFailure(

@@ -14,12 +14,18 @@ import * as Wire from "./internal/Wire.ts";
 const stopTimeout = "10 seconds";
 const stopPollInterval = "50 millis";
 
-export interface Address {
-  readonly hostname: string;
-  readonly port: number;
-}
+// How long whatever listens at an address may take to answer a call.
+const answerTimeout = "5 seconds";
 
-export const formatAddress = ({ hostname, port }: Address) =>
+// A port a daemon can listen at and be reached at, which 0 is not.
+export const Port = Schema.Int.pipe(
+  Schema.check(Schema.isBetween({ maximum: 65_535, minimum: 1 })),
+  Schema.brand("Port")
+);
+
+export const Address = Schema.Struct({ hostname: Schema.String, port: Port });
+
+export const formatAddress = ({ hostname, port }: typeof Address.Type) =>
   `${hostname}:${port}`;
 
 export const formatStatus = ({ buildId, pid }: typeof Wire.Status.Type) =>
@@ -27,7 +33,7 @@ export const formatStatus = ({ buildId, pid }: typeof Wire.Status.Type) =>
 
 // An RPC protocol to the daemon at the address, for `RpcClient.make`. With
 // nothing listening, a call fails with `RpcClientError`.
-export const connect = ({ hostname, port }: Address) =>
+export const connect = ({ hostname, port }: typeof Address.Type) =>
   RpcClient.layerProtocolSocket().pipe(
     Layer.provide(BunSocket.layerNet({ host: hostname, port })),
     Layer.provide(Wire.serialization)
@@ -35,23 +41,11 @@ export const connect = ({ hostname, port }: Address) =>
 
 const makeControl = RpcClient.make(Wire.Control);
 
-// Calls the daemon at the address, over a connection for this call alone.
-const ask = <A>(
-  address: Address,
-  call: (
-    control: Effect.Success<typeof makeControl>
-  ) => Effect.Effect<A, RpcClientError.RpcClientError>
-) =>
-  Effect.flatMap(makeControl, call).pipe(
-    Effect.scoped,
-    Effect.provide(connect(address))
-  );
-
 // Nothing listens at the address.
 class NotRunning extends Schema.TaggedError<
   NotRunning,
   { readonly brand: unique symbol }
->()("NotRunning", { hostname: Schema.String, port: Schema.Int }) {
+>()("NotRunning", Address.fields) {
   override get message() {
     return `No daemon is running at ${formatAddress(this)}`;
   }
@@ -61,15 +55,43 @@ class NotRunning extends Schema.TaggedError<
 class StillRunning extends Schema.TaggedError<
   StillRunning,
   { readonly brand: unique symbol }
->()("StillRunning", { hostname: Schema.String, port: Schema.Int }) {
+>()("StillRunning", Address.fields) {
   override get message() {
     return `The daemon at ${formatAddress(this)} did not stop within ${stopTimeout}`;
   }
 }
 
+// Something listens at the address, and answers no call.
+class NoAnswer extends Schema.TaggedError<
+  NoAnswer,
+  { readonly brand: unique symbol }
+>()("NoAnswer", Address.fields) {
+  override get message() {
+    return `What listens at ${formatAddress(this)} did not answer within ${answerTimeout}`;
+  }
+}
+
+// Calls the daemon at the address, over a connection for this call alone.
+// Fails with `NoAnswer` when the call takes longer than `answerTimeout`.
+const ask = <A>(
+  address: typeof Address.Type,
+  call: (
+    control: Effect.Success<typeof makeControl>
+  ) => Effect.Effect<A, RpcClientError.RpcClientError>
+) =>
+  Effect.flatMap(makeControl, call).pipe(
+    Effect.scoped,
+    Effect.provide(connect(address)),
+    Effect.timeoutOrElse({
+      duration: answerTimeout,
+      orElse: () => Effect.fail(new NoAnswer(address)),
+    })
+  );
+
 // What the daemon at the address runs. Fails with `NotRunning` when nothing
-// listens there, and with `RpcClientError` when what does is no daemon.
-export const status = (address: Address) =>
+// listens there, with `RpcClientError` when what does is no daemon, and with
+// `NoAnswer` when it answers nothing.
+export const status = (address: typeof Address.Type) =>
   ask(address, (control) => control.DaemonStatus()).pipe(
     // Only a connection that does not open means nothing is there: a
     // process that answers in some other way is still in the way.
@@ -81,7 +103,9 @@ export const status = (address: Address) =>
 // Asks the daemon to stop, waits until nothing answers, so that its port is
 // free, and gives what it ran. Fails as `status` does, and with
 // `StillRunning` when it answers for longer than `stopTimeout`.
-export const stop = Effect.fn("Daemon.stop")(function* (address: Address) {
+export const stop = Effect.fn("Daemon.stop")(function* (
+  address: typeof Address.Type
+) {
   const stopped = yield* status(address);
 
   // A connection the daemon closes as it ends interrupts the call, which
