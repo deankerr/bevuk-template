@@ -3,9 +3,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./Daemon": "./src/Daemon.ts",
-    "./DaemonCli": "./src/DaemonCli.ts",
-    "./DaemonServer": "./src/DaemonServer.ts"
+    "./Address": "./src/Address.ts",
+    "./daemon-cli": "./src/daemon-cli.ts",
+    "./daemon-client": "./src/daemon-client.ts",
+    "./daemon-protocol": "./src/daemon-protocol.ts",
+    "./daemon-server": "./src/daemon-server.ts"
   },
   "scripts": {
     "test": "bun --bun vitest run --config ../../vitest.config.ts \"$PWD/\""

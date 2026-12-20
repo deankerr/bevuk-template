@@ -1,73 +1,85 @@
 #!/usr/bin/env bun
 import { BunRuntime, BunServices } from "@effect/platform-bun";
-import * as Counter from "@template/counter/Counter";
-import * as CounterCli from "@template/counter/CounterCli";
-import * as CounterHandlers from "@template/counter/CounterHandlers";
-import * as Daemon from "@template/daemon/Daemon";
-import * as DaemonCli from "@template/daemon/DaemonCli";
-import * as DaemonServer from "@template/daemon/DaemonServer";
-import { Console, Effect, Layer, Predicate } from "effect";
+import { counterCommand } from "@template/counter/counter-cli";
+import { counterHandlersLayer } from "@template/counter/counter-handlers";
+import { counterRpcs } from "@template/counter/counter-protocol";
+import { CounterClient } from "@template/counter/CounterClient";
+import {
+  daemonAddressFlags,
+  makeDaemonCommands,
+  resolveDaemonAddress,
+} from "@template/daemon/daemon-cli";
+import {
+  formatDaemonClientError,
+  makeDaemonProtocol,
+} from "@template/daemon/daemon-client";
+import { BuildId } from "@template/daemon/daemon-protocol";
+import {
+  daemonConsoleLogger,
+  serveDaemon,
+} from "@template/daemon/daemon-server";
+import { Console, Effect, Layer } from "effect";
 import { Command, Flag } from "effect/cli";
 import { KeyValueStore } from "effect/persistence";
 
 // The program, put together from its packages: what `serve` serves and
 // where that keeps its data, and the commands that ask it.
-// `scripts/daemon-control/Program.ts` mirrors how it is built and served,
+// `scripts/daemon-control/program.ts` mirrors how it is built and served,
 // for deployed instances.
 
-// `bun build --env 'BUILD_*'` writes the value into the bundle.
-// oxlint-disable-next-line effecttsgo/process-env -- Bun replaces only this exact expression.
-const buildId = process.env.BUILD_ID ?? "dev";
+// `build.ts` writes the value into the bundle. Run from source, there is
+// none.
+const buildId = BuildId.make(
+  // oxlint-disable-next-line effecttsgo/process-env -- Bun replaces only this exact expression.
+  process.env.BUILD_ID ?? "dev"
+);
 
-const defaultDataDir = ".data";
+const defaultDataDirectory = ".data";
 
-const demo = Command.make("demo").pipe(
+const demoCommand = Command.make("demo").pipe(
   Command.withDescription("Named counters, kept by a background daemon"),
-  Command.withSharedFlags(DaemonCli.addressFlags)
+  Command.withSharedFlags(daemonAddressFlags)
 );
 
 // Where the daemon is, by the flags.
-const address = Effect.gen(function* () {
-  return yield* DaemonCli.address(yield* demo);
+const daemonAddress = Effect.gen(function* () {
+  return yield* resolveDaemonAddress(yield* demoCommand);
 });
 
-const serve = Command.make(
+const serveCommand = Command.make(
   "serve",
   {
-    dataDir: Flag.String("data-dir").pipe(
+    dataDirectory: Flag.String("data-dir").pipe(
       Flag.withDescription(
-        `Directory where the daemon stores its data (default: ${defaultDataDir})`
+        `Directory where the daemon stores its data (default: ${defaultDataDirectory})`
       ),
-      Flag.withDefault(defaultDataDir)
+      Flag.withDefault(defaultDataDirectory)
     ),
   },
-  ({ dataDir }) =>
+  ({ dataDirectory }) =>
     Effect.gen(function* () {
-      yield* DaemonServer.serve({
-        address: yield* address,
+      yield* serveDaemon({
+        address: yield* daemonAddress,
         buildId,
-        group: Counter.Rpcs,
-        handlers: CounterHandlers.layer.pipe(
-          Layer.provide(KeyValueStore.layerFileSystem(`${dataDir}/counter`))
+        handlers: counterHandlersLayer.pipe(
+          Layer.provide(
+            KeyValueStore.layerFileSystem(`${dataDirectory}/counter`)
+          )
         ),
+        rpcs: counterRpcs,
       });
-    }).pipe(Effect.provide(DaemonServer.logger))
+    }).pipe(Effect.provide(daemonConsoleLogger))
 ).pipe(Command.withDescription("Run the daemon in the foreground"));
 
-const counter = CounterCli.command.pipe(
+const connectedCounterCommand = counterCommand.pipe(
   Command.provide(
     Layer.unwrap(
-      Effect.map(address, (at) =>
-        Counter.Client.layer.pipe(Layer.provide(Daemon.connect(at)))
+      Effect.map(daemonAddress, (address) =>
+        CounterClient.layer.pipe(Layer.provide(makeDaemonProtocol(address)))
       )
     )
   )
 );
-
-// A socket that fails says why only in the innermost error, such as
-// `connect ECONNREFUSED 127.0.0.1:7700`.
-const innermost = (error: Error): Error =>
-  Predicate.isError(error.cause) ? innermost(error.cause) : error;
 
 // Prints the message, and has the program end with code 1.
 const reportFailure = (message: string) =>
@@ -76,19 +88,21 @@ const reportFailure = (message: string) =>
   );
 
 BunRuntime.runMain(
-  demo.pipe(
-    Command.withSubcommands([serve, ...DaemonCli.commands(address), counter]),
+  demoCommand.pipe(
+    Command.withSubcommands([
+      serveCommand,
+      ...makeDaemonCommands(daemonAddress),
+      connectedCounterCommand,
+    ]),
     Command.run({ version: buildId }),
     Effect.catchTags({
+      ListenFailure: (error) =>
+        reportFailure(`Could not start the daemon: ${error.message}`),
       NoAnswer: (error) => reportFailure(error.message),
       NotRunning: (error) => reportFailure(error.message),
       RpcClientError: (error) =>
         reportFailure(
-          `Could not reach the daemon: ${innermost(error.reason).message}`
-        ),
-      SocketServerError: (error) =>
-        reportFailure(
-          `Could not start the daemon: ${innermost(error).message}`
+          `Could not reach the daemon: ${formatDaemonClientError(error)}`
         ),
       StillRunning: (error) => reportFailure(error.message),
       StoreFailure: (error) =>

@@ -1,0 +1,17 @@
+{
+  "name": "@template/scripts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun --bun vitest run --config ../vitest.config.ts \"$PWD/\""
+  },
+  "dependencies": {
+    "@effect/platform-bun": "catalog:",
+    "@template/daemon": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./Counter": "./src/Counter.ts",
-    "./CounterCli": "./src/CounterCli.ts",
-    "./CounterHandlers": "./src/CounterHandlers.ts"
+    "./CounterClient": "./src/CounterClient.ts",
+    "./counter-cli": "./src/counter-cli.ts",
+    "./counter-handlers": "./src/counter-handlers.ts",
+    "./counter-protocol": "./src/counter-protocol.ts"
   },
   "scripts": {
     "test": "bun --bun vitest run --config ../../vitest.config.ts \"$PWD/\""

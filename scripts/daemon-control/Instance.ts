@@ -1,104 +1,108 @@
-import * as Daemon from "@template/daemon/Daemon";
+import type * as Address from "@template/daemon/Address";
+import { readDaemonStatus, stopDaemon } from "@template/daemon/daemon-client";
 import { Effect, FileSystem, Option, Schedule, Schema, String } from "effect";
 
+import { isProcessAlive, runAttached } from "./child-processes.ts";
 import * as StartRecord from "./Instance/StartRecord.ts";
-import { attached, isAlive } from "./process.ts";
-import * as Program from "./Program.ts";
+import {
+  buildProgram,
+  launchProgramDaemon,
+  programBundleName,
+} from "./program.ts";
 
 // A deployment of the program, whose daemon runs in the background from the
 // build last deployed to it.
 
-// What an instance keeps in its directory, beside its build and its start
-// record.
-const logName = "output.log";
-const dataName = "data";
+const buildDirectoryName = "build";
+const outputFileName = "output.log";
+const dataDirectoryName = "data";
 
-// How long a daemon that was started may take to answer, and how often it
-// is asked.
 const startTimeout = "30 seconds";
 const startPollInterval = "100 millis";
 
 export interface Instance {
-  // Where it keeps its build, its start record, its log and its data.
   readonly directory: string;
-  // Where its daemon listens.
-  readonly address: typeof Daemon.Address.Type;
+  readonly address: Address.Address;
 }
 
-const bundleOf = ({ directory }: Instance) =>
-  `${directory}/${Program.bundleName}`;
+const buildDirectoryOf = ({ directory }: Instance) =>
+  `${directory}/${buildDirectoryName}`;
 
-const logOf = ({ directory }: Instance) => `${directory}/${logName}`;
+const bundlePathOf = (instance: Instance) =>
+  `${buildDirectoryOf(instance)}/${programBundleName}`;
 
-// The instance could not be started. The message says why.
+const outputPathOf = ({ directory }: Instance) =>
+  `${directory}/${outputFileName}`;
+
 class StartFailure extends Schema.TaggedError<
   StartFailure,
   { readonly brand: unique symbol }
 >()("StartFailure", { message: Schema.String }) {}
 
 // Where its daemon was started, or else where it would be.
-const addressInUse = (instance: Instance) =>
+const readAddressInUse = (instance: Instance) =>
   Effect.map(
-    StartRecord.read(instance.directory),
+    StartRecord.find(instance.directory),
     Option.match({
       onNone: () => instance.address,
-      onSome: ({ address }) => address,
+      onSome: (startRecord) => startRecord.address,
     })
   );
 
-// What the instance's daemon runs. Fails with `NotRunning` when it does not
-// run.
-export const status = (instance: Instance) =>
-  Effect.flatMap(addressInUse(instance), Daemon.status);
+export const readStatus = (instance: Instance) =>
+  Effect.flatMap(readAddressInUse(instance), readDaemonStatus);
 
-// Stops the instance's daemon, and gives what it ran, or nothing when it did
-// not run.
+// Gives what the daemon ran, or nothing when it did not run.
 export const stop = Effect.fn("Instance.stop")(function* (instance: Instance) {
-  const stopped = yield* Daemon.stop(yield* addressInUse(instance)).pipe(
+  const statusBeforeStop = yield* stopDaemon(
+    yield* readAddressInUse(instance)
+  ).pipe(
     Effect.asSome,
     Effect.catchTag("NotRunning", () => Effect.succeedNone)
   );
 
   yield* StartRecord.remove(instance.directory);
 
-  return stopped;
+  return statusBeforeStop;
 });
 
-// How much the instance has printed, in bytes.
-const logSize = Effect.fn("Instance.logSize")(function* (instance: Instance) {
+const readOutputSize = Effect.fn("Instance.readOutputSize")(function* (
+  instance: Instance
+) {
   const files = yield* FileSystem.FileSystem;
 
-  return yield* files.stat(logOf(instance)).pipe(
-    Effect.map((info) => Number(info.size)),
+  return yield* files.stat(outputPathOf(instance)).pipe(
+    Effect.map((fileInfo) => Number(fileInfo.size)),
     Effect.orElseSucceed(() => 0)
   );
 });
 
-// Starts the daemon in the background, records it, and gives its process id.
-const launchRecorded = Effect.fn("Instance.launchRecorded")(function* (
-  instance: Instance
-) {
-  const { address, directory } = instance;
-  const files = yield* FileSystem.FileSystem;
+// Gives the process id of the daemon, started in the background.
+const launchRecordedDaemon = Effect.fn("Instance.launchRecordedDaemon")(
+  function* (instance: Instance) {
+    const { address, directory } = instance;
+    const files = yield* FileSystem.FileSystem;
 
-  yield* files.makeDirectory(directory, { recursive: true });
+    yield* files.makeDirectory(directory, { recursive: true });
 
-  const pid = yield* Program.serve(bundleOf(instance), {
-    address,
-    dataDir: `${directory}/${dataName}`,
-    log: logOf(instance),
-  });
+    const pid = yield* launchProgramDaemon({
+      address,
+      bundlePath: bundlePathOf(instance),
+      dataDirectory: `${directory}/${dataDirectoryName}`,
+      outputPath: outputPathOf(instance),
+    });
 
-  yield* StartRecord.write(directory, { address, pid });
+    yield* StartRecord.write(directory, { address, pid });
 
-  return pid;
-});
+    return pid;
+  }
+);
 
-// The status of the process, or nothing while it does not answer.
-const answerOf = (instance: Instance, pid: number) =>
-  Daemon.status(instance.address).pipe(
-    Effect.map((answered) =>
-      Option.liftPredicate(answered, () => answered.pid === pid)
+// Empty while the process does not answer at the instance's address.
+const findStatusOfProcess = (instance: Instance, pid: number) =>
+  readDaemonStatus(instance.address).pipe(
+    Effect.map((daemonStatus) =>
+      Option.liftPredicate(daemonStatus, () => daemonStatus.pid === pid)
     ),
     Effect.catchTags({
       NoAnswer: () => Effect.succeedNone,
@@ -108,14 +112,16 @@ const answerOf = (instance: Instance, pid: number) =>
   );
 
 // The status of the process, once it answers, or nothing when it ends first.
-// Fails when it neither answers nor ends in `startTimeout`.
-const firstAnswerOf = (instance: Instance, pid: number) =>
-  Effect.all({ alive: isAlive(pid), answer: answerOf(instance, pid) }).pipe(
+const awaitStatusOfProcess = (instance: Instance, pid: number) =>
+  Effect.all({
+    isAlive: isProcessAlive(pid),
+    status: findStatusOfProcess(instance, pid),
+  }).pipe(
     Effect.repeat({
       schedule: Schedule.spaced(startPollInterval),
-      until: ({ alive, answer }) => Option.isSome(answer) || !alive,
+      until: ({ isAlive, status }) => Option.isSome(status) || !isAlive,
     }),
-    Effect.map(({ answer }) => answer),
+    Effect.map(({ status }) => status),
     Effect.timeoutOrElse({
       duration: startTimeout,
       orElse: () =>
@@ -127,82 +133,94 @@ const firstAnswerOf = (instance: Instance, pid: number) =>
     })
   );
 
-// Fails with what an instance that ended before it answered logged after
-// its log was `logSizeBefore` bytes, and drops its start record.
-const endedEarly = Effect.fn("Instance.endedEarly")(function* (
-  instance: Instance,
-  logSizeBefore: number
-) {
-  const files = yield* FileSystem.FileSystem;
-  const logContents = yield* files.readFile(logOf(instance));
+// Fails with what a daemon that ended before it answered has printed since
+// it was started.
+const failWithOutputSince = Effect.fn("Instance.failWithOutputSince")(
+  function* (instance: Instance, outputSizeBeforeStart: number) {
+    const files = yield* FileSystem.FileSystem;
+    const outputBytes = yield* files.readFile(outputPathOf(instance));
 
-  yield* StartRecord.remove(instance.directory);
+    const outputSinceStart = new TextDecoder().decode(
+      outputBytes.subarray(outputSizeBeforeStart)
+    );
 
-  return yield* new StartFailure({
-    message: `exited before it was ready. Its output:\n${String.trim(new TextDecoder().decode(logContents.subarray(logSizeBefore)))}`,
-  });
-});
+    yield* StartRecord.remove(instance.directory);
 
-// Starts the instance in the background, and waits until the process it
-// started answers, or ends. A daemon that already answers there is left as
-// it is. Fails when no build has been deployed to it.
-export const start = Effect.fn("Instance.start")(function* (
+    return yield* new StartFailure({
+      message: `exited before it was ready. Its output:\n${String.trim(outputSinceStart)}`,
+    });
+  }
+);
+
+// Waits until the process it starts answers, or ends.
+const startDeployedBuild = Effect.fn("Instance.startDeployedBuild")(function* (
   instance: Instance
 ) {
-  const running = yield* status(instance).pipe(
-    Effect.asSome,
-    Effect.catchTag("NotRunning", () => Effect.succeedNone)
-  );
-
-  if (Option.isSome(running)) {
-    return { ...running.value, wasRunning: true };
-  }
-
   const files = yield* FileSystem.FileSystem;
 
-  if (!(yield* files.exists(bundleOf(instance)))) {
+  if (!(yield* files.exists(bundlePathOf(instance)))) {
     return yield* new StartFailure({
       message: "nothing has been deployed yet; run deploy first",
     });
   }
 
-  const logSizeBefore = yield* logSize(instance);
-  const pid = yield* launchRecorded(instance);
-  const answer = yield* firstAnswerOf(instance, pid);
+  const outputSizeBeforeStart = yield* readOutputSize(instance);
+  const pid = yield* launchRecordedDaemon(instance);
+  const answeredStatus = yield* awaitStatusOfProcess(instance, pid);
 
-  if (Option.isNone(answer)) {
-    return yield* endedEarly(instance, logSizeBefore);
+  if (Option.isNone(answeredStatus)) {
+    return yield* failWithOutputSince(instance, outputSizeBeforeStart);
   }
 
-  return { ...answer.value, wasRunning: false };
+  return answeredStatus.value;
 });
 
-// Builds the source as it is, stops the instance, puts the build where the
-// instance runs it from, and starts it again. Gives what was stopped, when
-// it ran, and what was started.
+// Starts the instance's daemon in the background. A daemon that already
+// answers there is left as it is.
+export const start = Effect.fn("Instance.start")(function* (
+  instance: Instance
+) {
+  const runningStatus = yield* readStatus(instance).pipe(
+    Effect.asSome,
+    Effect.catchTag("NotRunning", () => Effect.succeedNone)
+  );
+
+  if (Option.isSome(runningStatus)) {
+    return { ...runningStatus.value, wasRunning: true };
+  }
+
+  return { ...(yield* startDeployedBuild(instance)), wasRunning: false };
+});
+
+const replaceBuild = Effect.fn("Instance.replaceBuild")(function* (
+  instance: Instance,
+  newBuildDirectory: string
+) {
+  const files = yield* FileSystem.FileSystem;
+  const buildDirectory = buildDirectoryOf(instance);
+
+  yield* files.makeDirectory(instance.directory, { recursive: true });
+  yield* files.remove(buildDirectory, { force: true, recursive: true });
+  yield* files.copy(newBuildDirectory, buildDirectory);
+});
+
 export const deploy = Effect.fn("Instance.deploy")(function* (
   instance: Instance
 ) {
-  const files = yield* FileSystem.FileSystem;
-  const built = yield* Program.build();
+  const newBuildDirectory = yield* buildProgram();
   const stopped = yield* stop(instance);
 
-  yield* files.makeDirectory(instance.directory, { recursive: true });
-  yield* files.copyFile(built, bundleOf(instance));
+  yield* replaceBuild(instance, newBuildDirectory);
 
   return { started: yield* start(instance), stopped };
 });
 
-// Prints the latest lines the instance has printed on this terminal, and,
-// to follow it, each line after them as it is written.
-export const logs = (
-  instance: Instance,
-  { follow, lines }: { readonly follow: boolean; readonly lines: number }
-) =>
-  attached([
-    "tail",
-    "-n",
-    `${lines}`,
-    ...(follow ? ["-F"] : []),
-    logOf(instance),
-  ]);
+const tailOutput = (instance: Instance, tailOptions: Array<string>) =>
+  runAttached(["tail", ...tailOptions, outputPathOf(instance)]);
+
+export const printLatestOutput = (instance: Instance, lineCount: number) =>
+  tailOutput(instance, ["-n", `${lineCount}`]);
+
+// Prints the latest lines, and then each new one as it is written.
+export const followOutput = (instance: Instance, lineCount: number) =>
+  tailOutput(instance, ["-n", `${lineCount}`, "-F"]);

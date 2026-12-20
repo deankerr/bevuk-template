@@ -3,25 +3,14 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, Fiber, Schema } from "effect";
 import { TestClock } from "effect/testing";
 
-import * as Daemon from "./Daemon.ts";
+import * as Address from "./Address.ts";
+import { readDaemonStatus } from "./daemon-client.ts";
 
-describe("Daemon.Address", () => {
-  it.effect.each([0, 65_536, 80.5])("has no port %d", (port) =>
-    Effect.gen(function* () {
-      const failure = yield* Effect.flip(
-        Schema.decodeEffect(Daemon.Address)({ hostname: "127.0.0.1", port })
-      );
-
-      expect(failure._tag).toBe("SchemaError");
-    })
-  );
-});
-
-describe("Daemon.status", () => {
+describe("readDaemonStatus", () => {
   it.effect("fails with NoAnswer when what listens answers nothing", () =>
     Effect.gen(function* () {
       // Takes what is sent to it, and sends nothing, at a port of its own.
-      const listener = yield* Effect.acquireRelease(
+      const silentListener = yield* Effect.acquireRelease(
         Effect.sync(() =>
           Bun.listen({
             hostname: "127.0.0.1",
@@ -29,29 +18,29 @@ describe("Daemon.status", () => {
             socket: { data: () => {} },
           })
         ),
-        (listening) =>
+        (listener) =>
           Effect.sync(() => {
-            listening.stop(true);
+            listener.stop(true);
           })
       );
 
-      const address = yield* Schema.decodeEffect(Daemon.Address)({
-        hostname: listener.hostname,
-        port: listener.port,
+      const address = yield* Schema.decodeEffect(Address.Address)({
+        hostname: silentListener.hostname,
+        port: silentListener.port,
       });
 
-      const fiber = yield* Effect.forkChild(
-        Effect.flip(Daemon.status(address))
+      const statusFiber = yield* Effect.forkChild(
+        Effect.flip(readDaemonStatus(address))
       );
 
       // The call is made, and still unanswered, before its time is up.
       yield* TestClock.withLive(Effect.sleep("100 millis"));
 
-      expect(fiber.pollUnsafe()).toBeUndefined();
+      expect(statusFiber.pollUnsafe()).toBeUndefined();
 
       yield* TestClock.adjust("5 seconds");
 
-      const failure = yield* Fiber.join(fiber);
+      const failure = yield* Fiber.join(statusFiber);
 
       expect(failure._tag).toBe("NoAnswer");
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer))

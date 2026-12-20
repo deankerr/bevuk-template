@@ -1,27 +1,28 @@
 import { Console, Effect } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
-import * as Counter from "./Counter.ts";
+import { CounterName } from "./counter-protocol.ts";
+import { CounterClient } from "./CounterClient.ts";
 
-// The `counter` commands, which ask `Counter.Client`. A program that has
+// The `counter` commands, which ask `CounterClient`. A program that has
 // them gives the client its connection.
 
 const defaultAmount = 1;
 
-const name = Argument.String("name").pipe(
+const nameArgument = Argument.String("name").pipe(
   Argument.withDescription("Name of the counter"),
-  Argument.withSchema(Counter.Name)
+  Argument.withSchema(CounterName)
 );
 
-const get = Command.make("get", { name }, (input) =>
+const getCommand = Command.make("get", { name: nameArgument }, (input) =>
   Effect.gen(function* () {
-    const counters = yield* Counter.Client;
+    const counters = yield* CounterClient;
 
     yield* Console.log(yield* counters.Get(input));
   })
 ).pipe(Command.withDescription("Print a counter's value"));
 
-const add = Command.make(
+const addCommand = Command.make(
   "add",
   {
     amount: Flag.Int("amount").pipe(
@@ -30,27 +31,27 @@ const add = Command.make(
       ),
       Flag.withDefault(defaultAmount)
     ),
-    name,
+    name: nameArgument,
   },
   (input) =>
     Effect.gen(function* () {
-      const counters = yield* Counter.Client;
+      const counters = yield* CounterClient;
 
       yield* Console.log(yield* counters.Add(input));
     })
 ).pipe(Command.withDescription("Add to a counter and print its new value"));
 
-const remove = Command.make("remove", { name }, (input) =>
+const removeCommand = Command.make("remove", { name: nameArgument }, (input) =>
   Effect.gen(function* () {
-    const counters = yield* Counter.Client;
+    const counters = yield* CounterClient;
 
     yield* counters.Remove(input);
   })
 ).pipe(Command.withDescription("Delete a counter, resetting its value to 0"));
 
-const list = Command.make("list", {}, () =>
+const listCommand = Command.make("list", {}, () =>
   Effect.gen(function* () {
-    const counters = yield* Counter.Client;
+    const counters = yield* CounterClient;
 
     for (const counter of yield* counters.List()) {
       yield* Console.log(`${counter.name}\t${counter.count}`);
@@ -58,7 +59,7 @@ const list = Command.make("list", {}, () =>
   })
 ).pipe(Command.withDescription("List every counter and its value"));
 
-export const command = Command.make("counter").pipe(
+export const counterCommand = Command.make("counter").pipe(
   Command.withDescription("Read and change counters"),
-  Command.withSubcommands([get, add, remove, list])
+  Command.withSubcommands([getCommand, addCommand, removeCommand, listCommand])
 );

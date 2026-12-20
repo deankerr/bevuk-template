@@ -43,6 +43,12 @@ export default defineConfig({
       rules: effectNativeAt("off"),
     },
     {
+      // A test's data is a literal, decoded where it is written. A literal
+      // that does not decode fails the test, which is what a throw does.
+      files: ["**/*.test.ts", "**/*.fixture.ts"],
+      rules: { "effecttsgo/schema-sync": "off" },
+    },
+    {
       // `expect` inside `it.effect(() => Effect.gen(...))` is in a test.
       // Ultracite's Vitest preset sets this rule in its own test-file
       // override, so this one takes effect only with the plugin enabled here.

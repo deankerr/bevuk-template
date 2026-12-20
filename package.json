@@ -4,7 +4,8 @@
   "workspaces": {
     "packages": [
       "apps/*",
-      "packages/*"
+      "packages/*",
+      "scripts"
     ],
     "catalog": {
       "effect": "4.2.1",
@@ -19,14 +20,10 @@
     "fix": "ultracite fix",
     "knip": "knip",
     "test": "bun --bun vitest run",
+    "build": "bun run check && bun run knip && bun run test && bun apps/demo/src/build.ts",
     "dev": "bun apps/demo/src/main.ts",
     "daemon-control": "bun scripts/daemon-control/main.ts",
     "prepare": "effect-tsgo patch --oxlint && if git rev-parse --git-dir >/dev/null 2>&1; then lefthook install; fi"
-  },
-  "dependencies": {
-    "@effect/platform-bun": "catalog:",
-    "@template/daemon": "workspace:*",
-    "effect": "catalog:"
   },
   "devDependencies": {
     "@effect/tsgo": "0.78.0",

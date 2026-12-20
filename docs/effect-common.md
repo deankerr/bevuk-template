@@ -74,3 +74,10 @@ Commonly useful modules from the `effect` package. All but the last section are 
 - **TestClock** (`effect/testing`): time that moves only when the test says so. `adjust`, `setTime`. Tests of timeouts, schedules and retries run instantly.
 - **TestConsole** (`effect/testing`): captured console output. `logLines`, `errorLines`.
 - **Digest** (`effect/crypto`): `sha256`, `sha512` and `md5` hashes, through the Digest service.
+
+## More
+
+- `docs/effect-cli-tools.md`: arguments, terminals, files and processes.
+- `docs/effect-coordination.md`: concurrency, shared resources and long-lived work.
+- `docs/effect-network-requests.md`: calling other services over HTTP, RPC, GraphQL and sockets.
+- `docs/effect-servers.md`: serving HTTP and RPC, with storage, auth and telemetry.

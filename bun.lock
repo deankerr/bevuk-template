@@ -4,11 +4,6 @@
   "workspaces": {
     "": {
       "name": "template",
-      "dependencies": {
-        "@effect/platform-bun": "catalog:",
-        "@template/daemon": "workspace:*",
-        "effect": "catalog:",
-      },
       "devDependencies": {
         "@effect/tsgo": "0.78.0",
         "@effect/vitest": "catalog:",
@@ -47,6 +42,18 @@
       "name": "@template/daemon",
       "dependencies": {
         "@effect/platform-bun": "catalog:",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "scripts": {
+      "name": "@template/scripts",
+      "dependencies": {
+        "@effect/platform-bun": "catalog:",
+        "@template/daemon": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -331,6 +338,8 @@
     "@template/daemon": ["@template/daemon@workspace:packages/daemon"],
 
     "@template/demo": ["@template/demo@workspace:apps/demo"],
+
+    "@template/scripts": ["@template/scripts@workspace:scripts"],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.5", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA=="],
 

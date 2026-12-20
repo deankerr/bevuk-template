@@ -2,9 +2,6 @@
   "name": "@template/demo",
   "private": true,
   "type": "module",
-  "scripts": {
-    "build": "bun run --cwd ../.. check && bun run --cwd ../.. knip && bun run --cwd ../.. test && bun build src/main.ts --target bun --outfile dist/demo.js --env 'BUILD_*'"
-  },
   "dependencies": {
     "@effect/platform-bun": "catalog:",
     "@template/counter": "workspace:*",
