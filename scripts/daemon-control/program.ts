@@ -41,7 +41,6 @@ export const buildProgram = Effect.fn("buildProgram")(function* () {
   return `apps/${deployedProgramName}/dist`;
 });
 
-// Starts the bundle's daemon in the background, and gives its process id.
 export const launchProgramDaemon = (daemon: {
   readonly address: Address.Address;
   readonly bundlePath: string;

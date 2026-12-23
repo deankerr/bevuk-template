@@ -35,7 +35,6 @@ const makeLogEntry = (loggerOptions: Logger.Options<unknown>): LogEntry => {
   };
 };
 
-// The latest lines logged through its logger.
 export class RecentLog {
   readonly #entries: Array<LogEntry> = [];
 

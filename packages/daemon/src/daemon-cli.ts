@@ -39,7 +39,6 @@ const derivePortFromWorkingDirectory = Effect.map(Path.Path, (paths) =>
   )
 );
 
-// Where the flags say the daemon is.
 export const resolveDaemonAddress = Effect.fn("resolveDaemonAddress")(
   function* (flags: {
     readonly hostname: string;
@@ -55,7 +54,6 @@ export const resolveDaemonAddress = Effect.fn("resolveDaemonAddress")(
   }
 );
 
-// The command line arguments that set the flags to this address.
 export const formatDaemonAddressArguments = ({
   hostname,
   port,

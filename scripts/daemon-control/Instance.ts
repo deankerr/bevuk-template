@@ -77,7 +77,6 @@ const readOutputSize = Effect.fn("Instance.readOutputSize")(function* (
   );
 });
 
-// Gives the process id of the daemon, started in the background.
 const launchRecordedDaemon = Effect.fn("Instance.launchRecordedDaemon")(
   function* (instance: Instance) {
     const { address, directory } = instance;
@@ -152,7 +151,6 @@ const failWithOutputSince = Effect.fn("Instance.failWithOutputSince")(
   }
 );
 
-// Waits until the process it starts answers, or ends.
 const startDeployedBuild = Effect.fn("Instance.startDeployedBuild")(function* (
   instance: Instance
 ) {
@@ -221,6 +219,5 @@ const tailOutput = (instance: Instance, tailOptions: Array<string>) =>
 export const printLatestOutput = (instance: Instance, lineCount: number) =>
   tailOutput(instance, ["-n", `${lineCount}`]);
 
-// Prints the latest lines, and then each new one as it is written.
 export const followOutput = (instance: Instance, lineCount: number) =>
   tailOutput(instance, ["-n", `${lineCount}`, "-F"]);

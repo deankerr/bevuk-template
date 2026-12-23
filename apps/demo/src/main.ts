@@ -41,7 +41,6 @@ const demoCommand = Command.make("demo").pipe(
   Command.withSharedFlags(daemonAddressFlags)
 );
 
-// Where the daemon is, by the flags.
 const daemonAddress = Effect.gen(function* () {
   return yield* resolveDaemonAddress(yield* demoCommand);
 });
@@ -81,7 +80,6 @@ const connectedCounterCommand = counterCommand.pipe(
   )
 );
 
-// Prints the message, and has the program end with code 1.
 const reportFailure = (message: string) =>
   Console.error(message).pipe(
     Effect.andThen(Effect.sync(() => (process.exitCode = 1)))

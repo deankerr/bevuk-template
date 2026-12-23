@@ -1,7 +1,6 @@
 import { Array, Effect, Schema, Stream, String } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-// A program to run, and the arguments it is given.
 type CommandLine = readonly [program: string, ...arguments: Array<string>];
 
 // A program ended with an error. The message is what it printed, where that
@@ -19,7 +18,6 @@ const makeChildProcess = (
 
 const succeededExitCode = ChildProcessSpawner.ExitCode(0);
 
-// Runs the program and gives what it printed.
 export const runForOutput = Effect.fn("runForOutput")(function* (
   commandLine: CommandLine
 ) {
@@ -38,7 +36,6 @@ export const runForOutput = Effect.fn("runForOutput")(function* (
   return String.trim(printedText);
 }, Effect.scoped);
 
-// Runs the program with this terminal as its own.
 export const runAttached = Effect.fn("runAttached")(function* (
   commandLine: CommandLine
 ) {

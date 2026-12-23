@@ -15,12 +15,10 @@ import { findInnermostError } from "./innermost-error.ts";
 
 const stopTimeout = "10 seconds";
 
-// How often a daemon asked to stop is asked whether it still answers.
 const stopPollInterval = "50 millis";
 
 const answerTimeout = "5 seconds";
 
-// Nothing listens at the address.
 class NotRunning extends Schema.TaggedError<
   NotRunning,
   { readonly brand: unique symbol }
@@ -30,7 +28,6 @@ class NotRunning extends Schema.TaggedError<
   }
 }
 
-// A daemon asked to stop that still answers when stopping gives up on it.
 class StillRunning extends Schema.TaggedError<
   StillRunning,
   { readonly brand: unique symbol }
@@ -40,7 +37,6 @@ class StillRunning extends Schema.TaggedError<
   }
 }
 
-// Something listens at the address, and answers no call.
 class NoAnswer extends Schema.TaggedError<
   NoAnswer,
   { readonly brand: unique symbol }
@@ -50,14 +46,12 @@ class NoAnswer extends Schema.TaggedError<
   }
 }
 
-// An RPC protocol to the daemon at the address, for `RpcClient.make`.
 export const makeDaemonProtocol = ({ hostname, port }: Address.Address) =>
   RpcClient.layerProtocolSocket().pipe(
     Layer.provide(BunSocket.layerNet({ host: hostname, port })),
     Layer.provide(daemonRpcSerialization)
   );
 
-// Why a call did not reach the daemon.
 export const formatDaemonClientError = (error: RpcClientError.RpcClientError) =>
   findInnermostError(error.reason).message;
 
@@ -90,7 +84,6 @@ export const readDaemonStatus = (address: Address.Address) =>
     )
   );
 
-// Ends once nothing answers, so that the port is free.
 const awaitNoAnswer = (address: Address.Address) =>
   readDaemonStatus(address).pipe(
     Effect.repeat(Schedule.spaced(stopPollInterval)),
@@ -104,7 +97,6 @@ const awaitNoAnswer = (address: Address.Address) =>
     })
   );
 
-// Gives what the daemon ran, once its port is free.
 export const stopDaemon = Effect.fn("stopDaemon")(function* (
   address: Address.Address
 ) {

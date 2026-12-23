@@ -4,9 +4,6 @@ import { Argument, Command, Flag } from "effect/cli";
 import { CounterName } from "./counter-protocol.ts";
 import { CounterClient } from "./CounterClient.ts";
 
-// The `counter` commands, which ask `CounterClient`. A program that has
-// them gives the client its connection.
-
 const defaultAmount = 1;
 
 const nameArgument = Argument.String("name").pipe(

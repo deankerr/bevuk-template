@@ -1,9 +1,6 @@
 import { Schema } from "effect";
 import { Rpc, RpcGroup, RpcSerialization } from "effect/rpc";
 
-// What a daemon and whatever asks it agree on.
-
-// Names one build of the program.
 export const BuildId = Schema.String.pipe(Schema.brand("BuildId"));
 
 export type BuildId = typeof BuildId.Type;
@@ -20,7 +17,6 @@ export const formatDaemonStatus = ({ buildId, pid }: DaemonStatus) =>
 
 export const LogEntry = Schema.Struct({
   annotations: Schema.Record(Schema.String, Schema.String),
-  // What went wrong, when the line is about a failure.
   cause: Schema.NullOr(Schema.String),
   level: Schema.String,
   message: Schema.String,
@@ -42,5 +38,4 @@ export const daemonControlRpcs = RpcGroup.make(
   Rpc.make("DaemonStop")
 );
 
-// Both ends write each message as a line of JSON.
 export const daemonRpcSerialization = RpcSerialization.layerNdjson;

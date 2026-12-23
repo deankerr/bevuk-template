@@ -12,7 +12,6 @@ export type CounterName = typeof CounterName.Type;
 
 export const Counter = Schema.Struct({ count: Schema.Int, name: CounterName });
 
-// The daemon could not read or write the counts it keeps.
 export class StoreFailure extends Schema.TaggedError<
   StoreFailure,
   { readonly brand: unique symbol }
