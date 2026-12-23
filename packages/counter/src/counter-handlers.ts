@@ -1,16 +1,16 @@
 import { Array, Effect, Option, Schema, Semaphore, String } from "effect";
 import { KeyValueStore } from "effect/persistence";
 
-import { CounterName, counterRpcs, StoreFailure } from "./counter-protocol.ts";
+import { CounterName, counterRpcs, StoreError } from "./counter-protocol.ts";
 
 // A store that fails is logged here, and told to the client as
-// `StoreFailure`.
-const failWithLoggedStoreFailure = <A, R>(
+// `StoreError`.
+const failWithLoggedStoreError = <A, R>(
   effect: Effect.Effect<A, { readonly message: string }, R>
 ) =>
   effect.pipe(
     Effect.tapError((error) => Effect.logError("store failed", error)),
-    Effect.mapError((error) => new StoreFailure({ message: error.message }))
+    Effect.mapError((error) => new StoreError({ message: error.message }))
   );
 
 // What each action does, over a `KeyValueStore` that nothing else writes.
@@ -39,12 +39,12 @@ export const counterHandlersLayer = counterRpcs.toLayer(
           );
 
           return count;
-        }).pipe(storeAccess.withPermits(1), failWithLoggedStoreFailure),
+        }).pipe(storeAccess.withPermits(1), failWithLoggedStoreError),
 
       Get: ({ name }) =>
         readCount(name).pipe(
           storeAccess.withPermits(1),
-          failWithLoggedStoreFailure
+          failWithLoggedStoreError
         ),
 
       List: () =>
@@ -61,7 +61,7 @@ export const counterHandlersLayer = counterRpcs.toLayer(
           return yield* Effect.forEach(names, (name) =>
             Effect.map(readCount(name), (count) => ({ count, name }))
           );
-        }).pipe(storeAccess.withPermits(1), failWithLoggedStoreFailure),
+        }).pipe(storeAccess.withPermits(1), failWithLoggedStoreError),
 
       Remove: ({ name }) =>
         counts
@@ -71,7 +71,7 @@ export const counterHandlersLayer = counterRpcs.toLayer(
               Effect.logInfo("removed").pipe(Effect.annotateLogs({ name }))
             ),
             storeAccess.withPermits(1),
-            failWithLoggedStoreFailure
+            failWithLoggedStoreError
           ),
     });
   })

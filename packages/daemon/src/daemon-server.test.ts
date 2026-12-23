@@ -83,7 +83,7 @@ describe("serveDaemon", () => {
 
       const failure = yield* Effect.flip(serveEcho(address));
 
-      expect(failure._tag).toBe("ListenFailure");
+      expect(failure._tag).toBe("ListenError");
 
       yield* stopDaemon(address);
       yield* Fiber.join(daemonFiber);

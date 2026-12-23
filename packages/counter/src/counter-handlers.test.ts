@@ -4,7 +4,7 @@ import { KeyValueStore } from "effect/persistence";
 import { RpcTest } from "effect/rpc";
 
 import { counterHandlersLayer } from "./counter-handlers.ts";
-import { CounterName, counterRpcs, StoreFailure } from "./counter-protocol.ts";
+import { CounterName, counterRpcs, StoreError } from "./counter-protocol.ts";
 import { CounterClient } from "./CounterClient.ts";
 
 // The actions called in this process, with no transport between, and the
@@ -62,7 +62,7 @@ describe("counterHandlersLayer", () => {
     }).pipe(Effect.provide(clientLayer))
   );
 
-  it.effect("fails with StoreFailure when a count cannot be read", () =>
+  it.effect("fails with StoreError when a count cannot be read", () =>
     Effect.gen(function* () {
       const counters = yield* CounterClient;
       const store = yield* KeyValueStore.KeyValueStore;
@@ -71,7 +71,7 @@ describe("counterHandlersLayer", () => {
 
       const failure = yield* Effect.flip(counters.Get({ name: nameA }));
 
-      expect(failure).toBeInstanceOf(StoreFailure);
+      expect(failure).toBeInstanceOf(StoreError);
     }).pipe(Effect.provide(clientLayer))
   );
 });

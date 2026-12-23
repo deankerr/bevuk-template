@@ -26,19 +26,19 @@ export const daemonConsoleLogger = Logger.layer([
 
 // The daemon could not listen at its address, such as when another process
 // has the port.
-class ListenFailure extends Schema.TaggedError<
-  ListenFailure,
+class ListenError extends Schema.TaggedError<
+  ListenError,
   { readonly brand: unique symbol }
->()("ListenFailure", { message: Schema.String }) {}
+>()("ListenError", { message: Schema.String }) {}
 
 type SocketServer = Layer.Success<ReturnType<typeof BunSocketServer.layer>>;
 
 const listenAt = ({ hostname, port }: Address.Address) =>
   BunSocketServer.layer({ host: hostname, port }).pipe(
     Layer.catchTag("SocketServerError", (error) =>
-      Layer.effectContext<SocketServer, ListenFailure, never>(
+      Layer.effectContext<SocketServer, ListenError, never>(
         Effect.fail(
-          new ListenFailure({ message: findInnermostError(error).message })
+          new ListenError({ message: findInnermostError(error).message })
         )
       )
     )

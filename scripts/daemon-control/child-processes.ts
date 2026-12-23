@@ -5,10 +5,10 @@ type CommandLine = readonly [program: string, ...arguments: Array<string>];
 
 // A program ended with an error. The message is what it printed, where that
 // was not already on the terminal.
-class ProcessFailure extends Schema.TaggedError<
-  ProcessFailure,
+class ProcessError extends Schema.TaggedError<
+  ProcessError,
   { readonly brand: unique symbol }
->()("ProcessFailure", { message: Schema.String }) {}
+>()("ProcessError", { message: Schema.String }) {}
 
 const makeChildProcess = (
   [program, ...programArguments]: CommandLine,
@@ -30,7 +30,7 @@ export const runForOutput = Effect.fn("runForOutput")(function* (
   );
 
   if (exitCode !== succeededExitCode) {
-    return yield* new ProcessFailure({ message: String.trim(printedText) });
+    return yield* new ProcessError({ message: String.trim(printedText) });
   }
 
   return String.trim(printedText);
@@ -46,7 +46,7 @@ export const runAttached = Effect.fn("runAttached")(function* (
   );
 
   if ((yield* child.exitCode) !== succeededExitCode) {
-    return yield* new ProcessFailure({
+    return yield* new ProcessError({
       message: `command failed: ${Array.join(commandLine, " ")}`,
     });
   }

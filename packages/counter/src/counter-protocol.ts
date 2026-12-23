@@ -12,25 +12,25 @@ export type CounterName = typeof CounterName.Type;
 
 export const Counter = Schema.Struct({ count: Schema.Int, name: CounterName });
 
-export class StoreFailure extends Schema.TaggedError<
-  StoreFailure,
+export class StoreError extends Schema.TaggedError<
+  StoreError,
   { readonly brand: unique symbol }
->()("StoreFailure", { message: Schema.String }) {}
+>()("StoreError", { message: Schema.String }) {}
 
 // A counter that does not exist counts 0.
 export const counterRpcs = RpcGroup.make(
   Rpc.make("Get", {
-    error: StoreFailure,
+    error: StoreError,
     payload: { name: CounterName },
     success: Schema.Int,
   }),
   // Gives the new count. The amount may be negative.
   Rpc.make("Add", {
-    error: StoreFailure,
+    error: StoreError,
     payload: { amount: Schema.Int, name: CounterName },
     success: Schema.Int,
   }),
-  Rpc.make("Remove", { error: StoreFailure, payload: { name: CounterName } }),
+  Rpc.make("Remove", { error: StoreError, payload: { name: CounterName } }),
   // Every counter that exists, by name.
-  Rpc.make("List", { error: StoreFailure, success: Schema.Array(Counter) })
+  Rpc.make("List", { error: StoreError, success: Schema.Array(Counter) })
 );

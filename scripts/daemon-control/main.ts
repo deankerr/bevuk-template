@@ -99,7 +99,7 @@ const startCommand = Command.make(
       Effect.catchTags({
         NoAnswer: failAbout(instanceName),
         RpcClientError: failAbout(instanceName),
-        StartFailure: failAbout(instanceName),
+        StartError: failAbout(instanceName),
       })
     )
 ).pipe(Command.withDescription("Start an instance in the background"));
@@ -141,7 +141,7 @@ const logsCommand = Command.make(
       : Instance.printLatestOutput;
 
     return printOutput(makeInstance(instanceName), lines).pipe(
-      Effect.catchTag("ProcessFailure", failAbout(instanceName))
+      Effect.catchTag("ProcessError", failAbout(instanceName))
     );
   }
 ).pipe(Command.withDescription("Print an instance's log output"));
@@ -155,9 +155,9 @@ const deployCommand = Command.make(
       Effect.flatMap(({ started }) => printStarted(instanceName, started)),
       Effect.catchTags({
         NoAnswer: failAbout(instanceName),
-        ProcessFailure: failAbout(instanceName),
+        ProcessError: failAbout(instanceName),
         RpcClientError: failAbout(instanceName),
-        StartFailure: failAbout(instanceName),
+        StartError: failAbout(instanceName),
         StillRunning: failAbout(instanceName),
       })
     )

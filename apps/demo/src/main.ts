@@ -94,7 +94,7 @@ BunRuntime.runMain(
     ]),
     Command.run({ version: buildId }),
     Effect.catchTags({
-      ListenFailure: (error) =>
+      ListenError: (error) =>
         reportFailure(`Could not start the daemon: ${error.message}`),
       NoAnswer: (error) => reportFailure(error.message),
       NotRunning: (error) => reportFailure(error.message),
@@ -103,7 +103,7 @@ BunRuntime.runMain(
           `Could not reach the daemon: ${formatDaemonClientError(error)}`
         ),
       StillRunning: (error) => reportFailure(error.message),
-      StoreFailure: (error) =>
+      StoreError: (error) =>
         reportFailure(
           `The daemon could not read or write its data: ${error.message}`
         ),

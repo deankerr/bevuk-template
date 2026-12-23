@@ -10,10 +10,10 @@ const appDirectory = `${import.meta.dirname}/..`;
 const outputDirectory = `${appDirectory}/dist`;
 const bundleFileName = "demo.js";
 
-class BuildFailure extends Schema.TaggedError<
-  BuildFailure,
+class BuildError extends Schema.TaggedError<
+  BuildError,
   { readonly brand: unique symbol }
->()("BuildFailure", { message: Schema.String }) {}
+>()("BuildError", { message: Schema.String }) {}
 
 const encodeStringLiteral = Schema.encodeEffect(
   Schema.fromJsonString(Schema.String)
@@ -36,7 +36,7 @@ const bundleProgram = Effect.fn("bundleProgram")(function* (buildId: string) {
   );
 
   if (!buildOutput.success) {
-    return yield* new BuildFailure({
+    return yield* new BuildError({
       message: Array.join(
         Array.map(buildOutput.logs, (log) => log.message),
         "\n"

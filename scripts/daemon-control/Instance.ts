@@ -34,10 +34,10 @@ const bundlePathOf = (instance: Instance) =>
 const outputPathOf = ({ directory }: Instance) =>
   `${directory}/${outputFileName}`;
 
-class StartFailure extends Schema.TaggedError<
-  StartFailure,
+class StartError extends Schema.TaggedError<
+  StartError,
   { readonly brand: unique symbol }
->()("StartFailure", { message: Schema.String }) {}
+>()("StartError", { message: Schema.String }) {}
 
 // Where its daemon was started, or else where it would be.
 const readAddressInUse = (instance: Instance) =>
@@ -125,7 +125,7 @@ const awaitStatusOfProcess = (instance: Instance, pid: number) =>
       duration: startTimeout,
       orElse: () =>
         Effect.fail(
-          new StartFailure({
+          new StartError({
             message: `process ${pid} started but did not respond within ${startTimeout}; check its logs`,
           })
         ),
@@ -145,7 +145,7 @@ const failWithOutputSince = Effect.fn("Instance.failWithOutputSince")(
 
     yield* StartRecord.remove(instance.directory);
 
-    return yield* new StartFailure({
+    return yield* new StartError({
       message: `exited before it was ready. Its output:\n${String.trim(outputSinceStart)}`,
     });
   }
@@ -157,7 +157,7 @@ const startDeployedBuild = Effect.fn("Instance.startDeployedBuild")(function* (
   const files = yield* FileSystem.FileSystem;
 
   if (!(yield* files.exists(bundlePathOf(instance)))) {
-    return yield* new StartFailure({
+    return yield* new StartError({
       message: "nothing has been deployed yet; run deploy first",
     });
   }
