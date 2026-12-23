@@ -1,6 +1,7 @@
-import { BunServices } from "@effect/platform-bun";
-import { describe, expect, it } from "@effect/vitest";
+import { BunServices, BunSocketServer } from "@effect/platform-bun";
+import { assert, describe, expect, it } from "@effect/vitest";
 import { Effect, Fiber, Schema } from "effect";
+import { NetAddress } from "effect/net";
 import { TestClock } from "effect/testing";
 
 import * as Address from "./Address.ts";
@@ -9,24 +10,17 @@ import { readDaemonStatus } from "./daemon-client.ts";
 describe("readDaemonStatus", () => {
   it.effect("fails with NoAnswer when what listens answers nothing", () =>
     Effect.gen(function* () {
-      // Takes what is sent to it, and sends nothing, at a port of its own.
-      const silentListener = yield* Effect.acquireRelease(
-        Effect.sync(() =>
-          Bun.listen({
-            hostname: "127.0.0.1",
-            port: 0,
-            socket: { data: () => {} },
-          })
-        ),
-        (listener) =>
-          Effect.sync(() => {
-            listener.stop(true);
-          })
-      );
+      // Accepts connections and, as it is never run, answers none of them.
+      const silentServer = yield* BunSocketServer.make({
+        host: "127.0.0.1",
+        port: 0,
+      });
+
+      assert(NetAddress.isInetAddress(silentServer.address));
 
       const address = yield* Schema.decodeEffect(Address.Address)({
-        hostname: silentListener.hostname,
-        port: silentListener.port,
+        hostname: "127.0.0.1",
+        port: silentServer.address.port,
       });
 
       const statusFiber = yield* Effect.forkChild(
