@@ -30,23 +30,13 @@ export default defineConfig({
     typeAware: true,
     typeCheck: true,
   },
-  // An override matches a kind of file by pattern, never a named source file.
-  // An exception for one file is an inline disable with its reason, which
-  // `reportUnusedDisableDirectives` fails once it is stale; an override whose
-  // pattern matches nothing passes silently. Which package may import which is
-  // set by each package.json's dependencies and `exports`, which Bun's isolated
-  // install enforces, so it needs no `no-restricted-imports`.
+  // An exception for one file does not go here: use an inline disable with its
+  // reason, which fails the lint once it is stale. A stale override is silent.
   overrides: [
     {
       // They run outside any Effect program.
       files: ["*.config.ts", "vitest.setup.ts"],
       rules: effectNativeAt("off"),
-    },
-    {
-      // A test's data is a literal, decoded where it is written. A literal
-      // that does not decode fails the test, which is what a throw does.
-      files: ["**/*.test.ts", "**/*.fixture.ts"],
-      rules: { "effecttsgo/schema-sync": "off" },
     },
     {
       // `expect` inside `it.effect(() => Effect.gen(...))` is in a test.
@@ -55,10 +45,10 @@ export default defineConfig({
       files: ["**/*.test.ts"],
       plugins: ["vitest"],
       rules: {
-        // A title is a string naming what is tested: `"Order.total"`. This
-        // rule's fix turns a title that matches an imported namespace's name
-        // into the namespace itself, which Vitest rejects.
+        // Its fix turns a title that matches an imported namespace's name into
+        // the namespace itself, which Vitest rejects.
         "vitest/prefer-describe-function-title": "off",
+        // Ultracite turns this off only because it conflicts with the rule above.
         "vitest/valid-title": "error",
         "vitest/no-standalone-expect": [
           "error",
@@ -78,45 +68,50 @@ export default defineConfig({
     },
   ],
   rules: {
-    // A reason, a measurement or a quirk is a comment beside the code.
-    "landmines-style/no-comments": "off",
+    // ── Style ──────────────────────────────────────────────────────────
 
-    // ── Effect ──────────────────────────────────────────────────────────
-    // Ultracite's presets are written for general TypeScript, and these
-    // rules fire on idiomatic Effect code.
+    "landmines-style/no-comments": "off",
+    "typescript/array-type": [
+      "error",
+      { default: "generic", readonly: "generic" },
+    ],
+    "unicorn/filename-case": [
+      "error",
+      {
+        cases: { kebabCase: true, pascalCase: true },
+        // allow acronyms
+        ignore: ["^[A-Z]+\\.ts$"],
+      },
+    ],
+
+    // ── Effect: rules that forbid how it is written ─────────────────────
 
     // Unstable or experimental marks an API that may change between minor
     // releases, not its quality: `effect/cli`, `@effect/platform-*` and
     // `@effect/vitest` are all marked.
     "effecttsgo/experimental-api-usage": "off",
     "effecttsgo/unstable-api-usage": "off",
-
-    // Generators. `Effect.gen(function* () {})` and `Effect.fn("span")(...)`
+    // `Effect.gen(function* () {})` and `Effect.fn("span")(function* () {})`
     // take anonymous generators; `Effect.fn` names the span.
     "eslint/func-names": ["error", "always", { generators: "never" }],
-    // A body that only returns a value has no `yield`.
-    "eslint/require-yield": "off",
-    // `Effect.fn.Return<A, E, R>` annotates what an `Effect.fn` returns.
-    "landmines-types/no-explicit-return-types": "off",
-    // `return yield* new SomeError()` on one branch, `return value` on another.
-    "typescript/consistent-return": "off",
-
-    // Declarations.
     // A service class sits beside the `Schema.TaggedError` classes it fails with.
     "eslint/max-classes-per-file": "off",
     // `const User = Schema.Struct(...)` and `type User = typeof User.Type`.
     "eslint/no-redeclare": "off",
+    // Nested callbacks reuse names, and `layer(...)((it) => ...)` shadows `it`.
+    "eslint/no-shadow": "off",
     // Error and schema classes are declared below the generators that
     // `yield*` them, which run later.
     "eslint/no-use-before-define": [
       "error",
       { classes: false, functions: false, variables: false },
     ],
-    // Effect writes `Array<A>` and `ReadonlyArray<A>`.
-    "typescript/array-type": [
-      "error",
-      { default: "generic", readonly: "generic" },
-    ],
+    // A generator whose body only returns a value has no `yield`.
+    "eslint/require-yield": "off",
+    // `Effect.fn.Return<A, E, R>` annotates what an `Effect.fn` returns.
+    "landmines-types/no-explicit-return-types": "off",
+    // `return yield* new SomeError()` on one branch, `return value` on another.
+    "typescript/consistent-return": "off",
     // Service shapes use method signatures: `{ query(sql: string): Effect<...> }`.
     "typescript/method-signature-style": "off",
     // `interface User extends Schema.Struct.Type<typeof User.fields> {}`.
@@ -127,31 +122,21 @@ export default defineConfig({
     ],
     // `Effect<void>`.
     "typescript/no-invalid-void-type": "off",
-    // A module named for its noun is PascalCase, as Effect's own are. A noun
-    // that is an acronym keeps its capitals: `IRC.ts`.
-    "unicorn/filename-case": [
-      "error",
-      {
-        cases: { kebabCase: true, pascalCase: true },
-        ignore: ["^[A-Z]+\\.ts$"],
-      },
-    ],
+    // `Effect.promise(() => fetch(url))` returns a promise without `async`.
+    "typescript/promise-function-async": "off",
+
+    // ── Effect: rules that mistake it for something else ────────────────
+
+    // `Effect.catch((error) => ...)` looks like a Node-style callback.
+    "promise/prefer-await-to-callbacks": "off",
+    // `const { get } = yield* Users` looks like it loses `this`, but services
+    // are records of closures.
+    "typescript/unbound-method": "off",
     // `Schema.TaggedError<Self>()("Tag", {...})` looks like an error built
     // without `new`.
     "unicorn/throw-new-error": "off",
-
-    // Pipelines.
-    // Nested callbacks reuse names, and `layer(...)((it) => ...)` shadows `it`.
-    "eslint/no-shadow": "off",
-    // `Effect.catch((error) => ...)` looks like a Node-style callback.
-    "promise/prefer-await-to-callbacks": "off",
-    // `Effect.promise(() => fetch(url))` returns a promise without `async`.
-    "typescript/promise-function-async": "off",
-    // Services are records of closures, so `const { get } = yield* Users` is safe.
-    "typescript/unbound-method": "off",
-
     // Data-last `Array.forEach`, `Array.sort`, `Array.reduce`, `Array.join`
-    // and similar look like the native array methods these rules target.
+    // and similar look like the native array methods.
     "unicorn/no-array-for-each": "off",
     "unicorn/no-array-method-this-argument": "off",
     "unicorn/no-array-reduce": "off",
