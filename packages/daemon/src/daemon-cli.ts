@@ -16,9 +16,7 @@ const derivedPortCount = 1000;
 
 export const daemonAddressFlags = {
   hostname: Flag.String("hostname").pipe(
-    Flag.withDescription(
-      `Hostname the daemon listens on (default: ${defaultHostname})`
-    ),
+    Flag.withDescription("Hostname the daemon listens on"),
     Flag.withDefault(defaultHostname)
   ),
   port: Flag.Int("port").pipe(

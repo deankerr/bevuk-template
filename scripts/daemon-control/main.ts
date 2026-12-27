@@ -129,9 +129,7 @@ const logsCommand = Command.make(
     instance: instanceArgument,
     lines: Flag.Int("lines").pipe(
       Flag.withAlias("n"),
-      Flag.withDescription(
-        `Number of most recent lines to print (default: ${defaultOutputLineCount})`
-      ),
+      Flag.withDescription("Number of most recent lines to print"),
       Flag.withDefault(defaultOutputLineCount)
     ),
   },

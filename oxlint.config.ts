@@ -70,7 +70,7 @@ export default defineConfig({
   rules: {
     // ── Style ──────────────────────────────────────────────────────────
 
-    "landmines-style/no-comments": "off",
+    "landmines/no-comments": "off",
     "typescript/array-type": [
       "error",
       { default: "generic", readonly: "generic" },
@@ -109,7 +109,7 @@ export default defineConfig({
     // A generator whose body only returns a value has no `yield`.
     "eslint/require-yield": "off",
     // `Effect.fn.Return<A, E, R>` annotates what an `Effect.fn` returns.
-    "landmines-types/no-explicit-return-types": "off",
+    "landmines/no-explicit-return-types": "off",
     // `return yield* new SomeError()` on one branch, `return value` on another.
     "typescript/consistent-return": "off",
     // Service shapes use method signatures: `{ query(sql: string): Effect<...> }`.

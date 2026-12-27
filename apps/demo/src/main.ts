@@ -49,9 +49,7 @@ const serveCommand = Command.make(
   "serve",
   {
     dataDirectory: Flag.String("data-dir").pipe(
-      Flag.withDescription(
-        `Directory where the daemon stores its data (default: ${defaultDataDirectory})`
-      ),
+      Flag.withDescription("Directory where the daemon stores its data"),
       Flag.withDefault(defaultDataDirectory)
     ),
   },

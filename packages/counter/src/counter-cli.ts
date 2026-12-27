@@ -23,9 +23,7 @@ const addCommand = Command.make(
   "add",
   {
     amount: Flag.Int("amount").pipe(
-      Flag.withDescription(
-        `Amount to add, which may be negative (default: ${defaultAmount})`
-      ),
+      Flag.withDescription("Amount to add, which may be negative"),
       Flag.withDefault(defaultAmount)
     ),
     name: nameArgument,
