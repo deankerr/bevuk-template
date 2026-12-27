@@ -8,21 +8,21 @@ Effect's own examples, under `node_modules/.bun/node_modules/effect/ai-docs/src/
 
 ## Keys and values (`effect/persistence`)
 
-- **KeyValueStore**: `layerFileSystem` keeps it in a directory, `layerSql` in a table, `layerMemory` in memory. `toSchemaStore` types the values, `prefix` divides one store between users.
+- **KeyValueStore**: kept in a directory, a SQL table or memory. Values can be typed by a Schema, and one store divided by prefix.
 - **Redis**: a Redis connection, which the modules below can use.
 
 ## SQL (`effect/sql`)
 
 - **SqlClient**: tagged-template queries with parameters escaped, and transactions. The driver is a package of its own, `@effect/sql-*`, at the same version as `effect`.
-- **SqlSchema**, **SqlResolver**, **SqlModel**: typed query results (`findOne`, `findAll`), batched lookups (`findById`), and repositories generated from a model.
-- **Model** (`effect/schema`): one class describing a table's select, insert, update and JSON variants. `GeneratedByDb`, `Sensitive`, `DateTimeInsert`, `UuidV7Insert`.
-- **Migrator**: migrations from a directory (`fromGlob`) or a record.
+- **SqlSchema**, **SqlResolver**, **SqlModel**: typed query results, batched lookups, and repositories generated from a model.
+- **Model** (`effect/schema`): one class describing a table's select, insert, update and JSON variants.
+- **Migrator**: migrations from a directory or a record.
 
 ## Results and jobs that outlive the process
 
 - **PersistedCache** (`effect/persistence`): a Cache backed by durable storage.
 - **PersistedQueue** (`effect/persistence`): a durable work queue with retries and dead letters, in memory, SQL or Redis.
-- **Workflow** (`effect/workflow`): long-running processes that survive restarts, made of `Activity` steps with retries and idempotency keys, durable sleeps (`DurableClock`), signals from outside (`DurableDeferred`) and compensation on failure (`withCompensation`).
+- **Workflow** (`effect/workflow`): long-running processes that survive restarts, made of steps with retries and idempotency keys, durable sleeps, signals from outside and compensation on failure.
 - **DurableQueue** (`effect/workflow`): a workflow hands an item to persisted background workers and suspends until a worker records the result.
 - **Entity**, **Singleton**, **ClusterCron** (`effect/cluster`): stateful entities addressed by id and spread across machines, processes that run once per cluster, and cron jobs that fire once per cluster.
 - **EventLog** (`effect/eventlog`): an event-sourced log with handlers, compaction and optionally encrypted sync to a server.

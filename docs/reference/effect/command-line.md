@@ -6,13 +6,12 @@ Effect's own examples, under `node_modules/.bun/node_modules/effect/ai-docs/src/
 
 ## Arguments and prompts (`effect/cli`)
 
-- **Command**: commands with typed flags and arguments, and a handler. `make`, `withSubcommands`, `withDescription`, `withExamples`, `run`. `wizard` fills a command in interactively.
-- **Flag**, **Argument**: typed inputs that parse as they are read. `String`, `Int`, `Literals`, `File`, `FileText`, `FileSchema`, `Directory`, `Redacted`, `KeyValuePair`; `optional`, `withDefault`, `withAlias`, `variadic`. `withFallbackConfig` reads a missing flag from the environment, `withFallbackPrompt` asks for it.
-- **Prompt**: interactive input. `String`, `Password`, `Confirm`, `Select`, `MultiSelect`, `AutoComplete`, `Toggle`, `Date`, `File`; `all` asks several in turn.
-- **GlobalFlag**: the built-in `--help`, `--version`, `--completions` and `--log-level`, and flags shared by every subcommand.
+- **Command**: commands with typed flags and arguments, subcommands and a handler. Help text, `--version`, shell completions and `--log-level` come with it, and `wizard` fills a command in interactively.
+- **Flag**, **Argument**: typed inputs that parse as they are read: text, numbers, a fixed set of words, files, directories, secrets, or any Schema. A missing flag can be read from the environment with `withFallbackConfig`, or asked for with `withFallbackPrompt`.
+- **Prompt**: interactive input: text, a password, a confirmation, a choice of one or several, a date, a file.
 
 ## Output
 
-- **Console**: `log`, `error`, `table`, `group` and `withGroup` for indented sections, `time` and `withTime`. Logs are in `config-and-logging.md`.
-- **Terminal**: `readLine`, `readInput` for key presses, `display`, and the terminal `columns` and `rows`.
+- **Console**: output with tables, indented groups and timings. Logs are in `config-and-logging.md`.
+- **Terminal**: lines and key presses read from the terminal, and its size.
 - **Stdio**: `args`, `stdin`, and `stdoutIsTerminal` for deciding between plain and decorated output.

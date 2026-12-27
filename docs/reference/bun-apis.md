@@ -2,7 +2,7 @@
 
 Full documentation: `node_modules/.bun/node_modules/bun-types/docs/`.
 
-Prefer an Effect equivilant if available.
+Prefer an Effect equivalent if available.
 
 ## Files and data formats
 

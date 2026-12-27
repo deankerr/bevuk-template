@@ -6,25 +6,23 @@ Effect's own examples, under `node_modules/.bun/node_modules/effect/ai-docs/src/
 
 ## Files and paths
 
-- **FileSystem**: `readFileString`, `writeFileString`, `exists`, `makeDirectory`, `readDirectory`, `copy`, `rename`, `remove`, `stat`, `glob`, `watch`. `stream` and `sink` read and write a file as a Stream. `makeTempDirectoryScoped` and `makeTempFileScoped` clean up after themselves.
-- **Path**: `join`, `resolve`, `relative`, `basename`, `extname`, `fromFileUrl`. `resolveWithin` refuses paths that escape a root directory.
+- **FileSystem**: reading, writing, copying, removing, finding with a glob and watching files, and a file as a Stream. `makeTempDirectoryScoped` and `makeTempFileScoped` clean up after themselves.
+- **Path**: joining and resolving paths. `resolveWithin` refuses paths that escape a root directory.
 - **UserDirectories** (`effect/persistence`): the platform's config, data and cache directories for an application.
 
 For state a program keeps for itself, consider a KeyValueStore, in `persistence.md`.
 
 ## Processes (`effect/process`)
 
-- **ChildProcess**: commands as values. ``ChildProcess.make`git status` ``, `make("git", ["log"])`, `setCwd`, `setEnv`, `pipeTo` to pipe one into another.
-- **ChildProcessSpawner**: runs them. `string` and `lines` collect output, `streamLines` streams it, `exitCode` waits for the result, `spawn` returns a handle with `stdout`, `stderr` and `kill`.
-- **CommandLine**: `quote` and `join` build shell-safe command strings; `display` shows a command for logs. Needs no Effect runtime.
+- **ChildProcess**: commands as values, ``ChildProcess.make`git status` ``, with a working directory, an environment, and one piped into another.
+- **ChildProcessSpawner**: runs them, and collects or streams their output, or returns a handle to the running process.
 
 ## File formats (`effect/encoding`)
 
-- **Yaml**, **Toml**, **Jsonc**, **Json5**, **Ini**: `parse` text to a plain value, synchronously; Yaml also has `stringify`. A Schema can decode the result.
-- `Schema.fromJsonString(Order)` reads and writes JSON text.
-
 These read and write a Stream piece by piece, through `Stream.pipeThroughChannel`:
 
-- **Csv**, **Ndjson**: `decodeString` and `encodeString`, and `decodeSchema` for typed rows.
-- **Tar**, **Zip**: build archives with `file` and `directory`; `decode` reads them.
+- **Csv**, **Ndjson**: text to typed rows and back.
+- **Tar**, **Zip**: building and reading archives.
 - `Stream.decodeText` and `Stream.splitLines` turn bytes into lines, across chunk boundaries.
+
+YAML, TOML, JSONC, JSON5 and INI text is parsed synchronously, with no runtime: `standard-library.md`, "Encodings and formats".
