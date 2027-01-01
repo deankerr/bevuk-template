@@ -8,9 +8,9 @@
       "scripts"
     ],
     "catalog": {
-      "effect": "4.2.2",
-      "@effect/platform-bun": "4.2.2",
-      "@effect/vitest": "4.2.2",
+      "effect": "4.2.3",
+      "@effect/platform-bun": "4.2.3",
+      "@effect/vitest": "4.2.3",
       "vitest": "5.1.2"
     }
   },
@@ -26,17 +26,17 @@
     "prepare": "effect-tsgo patch --oxlint && if git rev-parse --git-dir >/dev/null 2>&1; then lefthook install; fi"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.80.0",
+    "@effect/tsgo": "0.81.1",
     "@effect/vitest": "catalog:",
     "@interfere/landmines": "0.5.0",
     "@types/bun": "1.5.0",
-    "knip": "6.58.0",
+    "knip": "6.59.0",
     "lefthook": "2.3.3",
-    "oxfmt": "0.84.0",
-    "oxlint": "1.99.0",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
     "oxlint-tsgolint": "7.1.2000",
     "typescript": "7.1.2",
-    "ultracite": "8.4.2",
+    "ultracite": "8.4.4",
     "vitest": "catalog:"
   },
   "engines": {
